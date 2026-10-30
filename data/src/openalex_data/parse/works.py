@@ -6,6 +6,8 @@ from openalex_data.ids import short_id
 from openalex_data.parse.abstract import reconstruct_abstract
 from openalex_data.parse.base import Row, TableParser
 
+DELETED_WORK_ID = "https://openalex.org/W4285719527"
+
 
 class WorksTable(TableParser):
     name = "works"
@@ -73,7 +75,7 @@ class WorkReferencesTable(WorkLinkTable):
     target_column = "referenced_work_id"
 
     def targets(self, record: dict) -> Iterable[str | None]:
-        return record.get("referenced_works") or []
+        return (w for w in record.get("referenced_works") or [] if w != DELETED_WORK_ID)
 
 
 class WorkRelatedTable(WorkLinkTable):

@@ -1,4 +1,6 @@
+import logging
 from collections.abc import Callable
+from pathlib import Path
 
 from openalex_data.config import Config
 from openalex_data.parse.authors import AuthorAffiliationsTable, AuthorsTable
@@ -22,6 +24,9 @@ from openalex_data.parse.works import (
     WorkRelatedTable,
     WorksTable,
 )
+from openalex_data.storage import Checkpoint
+
+log = logging.getLogger(__name__)
 
 TABLES: dict[str, Callable[[], list[TableParser]]] = {
     "works": lambda: [
@@ -61,4 +66,17 @@ class ParsePipeline:
 
     def parser_for(self, name: str) -> EntityParser:
         raw_dir = self.config.paths.raw / name
+        self._warn_if_partial(raw_dir)
         return EntityParser(raw_dir, self.config.paths.processed, TABLES[name]())
+
+    @staticmethod
+    def _warn_if_partial(raw_dir: Path) -> None:
+        partitions = [p for p in raw_dir.glob("**/") if any(p.glob("part-*"))]
+        unfinished = [p.name for p in partitions if not _is_done(p)]
+        if unfinished:
+            names = ", ".join(unfinished)
+            log.warning("%s still downloading (%s); parsing finished shards only", raw_dir.name, names)
+
+
+def _is_done(partition: Path) -> bool:
+    return Checkpoint(partition / "_checkpoint.json").get("done", False)

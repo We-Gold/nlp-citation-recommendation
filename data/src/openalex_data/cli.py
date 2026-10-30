@@ -11,6 +11,7 @@ from openalex_data.client import BudgetExhausted, OpenAlexClient
 from openalex_data.config import Config
 from openalex_data.download.estimate import estimate
 from openalex_data.download.pipeline import DownloadPipeline
+from openalex_data.lock import AlreadyRunning, exclusive_lock
 from openalex_data.parse.pipeline import ParsePipeline
 
 DEFAULT_CONFIG = Path("configs/soc_polisci_2010_2019.toml")
@@ -27,6 +28,12 @@ def build_parser() -> argparse.ArgumentParser:
     ]:
         command = commands.add_parser(name, help=help_text)
         command.add_argument("--only", nargs="+", help="Entity names to process")
+    graph = commands.add_parser("graph", help="Write the citation graph to a standalone HTML file")
+    graph.add_argument("--out", type=Path, default=Path("data/processed/citation_graph.html"))
+    graph.add_argument("--min-external-citations", type=int, default=10)
+    graph.add_argument("--hub-citations", type=int, default=10)
+    graph.add_argument("--min-degree", type=int, default=3)
+    graph.add_argument("--sample-fraction", type=float, default=0.5)
     return parser
 
 
@@ -36,6 +43,23 @@ def run_estimate(pipeline: DownloadPipeline) -> None:
         print(f"{item.label:40s} {item.records:>12,} records {item.calls:>8,} calls ${item.usd:.2f}")
     total = sum(item.usd for item in estimates)
     print(f"{'total (excluding referenced entities)':40s} ${total:.2f}")
+
+
+def run_graph(config: Config, args: argparse.Namespace) -> None:
+    # Import lazily since the visualization dependencies live in the optional viz group
+    from openalex_data.viz.citation_graph import (
+        add_communities,
+        load_citation_graph,
+        sample_points,
+    )
+    from openalex_data.viz.widget import build_widget, write_html
+
+    processed = config.paths.processed
+    graph = load_citation_graph(processed, min_external_citations=args.min_external_citations)
+    graph = add_communities(graph, processed)
+    graph = sample_points(graph, args.hub_citations, args.min_degree, args.sample_fraction)
+    write_html(build_widget(graph), args.out)
+    print(f"Wrote {len(graph.nodes):,} papers and {len(graph.links):,} citations to {args.out}")
 
 
 def main() -> None:
@@ -49,6 +73,9 @@ def main() -> None:
     if args.command == "parse":
         ParsePipeline(config).run(only)
         return
+    if args.command == "graph":
+        run_graph(config, args)
+        return
 
     client = OpenAlexClient(config.api, os.environ.get("OPENALEX_API_KEY"))
     pipeline = DownloadPipeline(config, client)
@@ -56,8 +83,10 @@ def main() -> None:
         if args.command == "estimate":
             run_estimate(pipeline)
         else:
-            with logging_redirect_tqdm():
+            with exclusive_lock(config.paths.raw / ".download.lock"), logging_redirect_tqdm():
                 pipeline.run(only)
+    except AlreadyRunning as error:
+        sys.exit(f"{error}; is a download already running?")
     except BudgetExhausted as error:
         sys.exit(f"{error}. Progress is saved; rerun the same command to resume.")
     finally:
