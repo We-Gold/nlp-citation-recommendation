@@ -7,6 +7,7 @@ from openalex_data.download.base import Downloader
 from openalex_data.download.cursor import CursorDownloader
 from openalex_data.download.id_batch import IdBatchDownloader
 from openalex_data.download.references import ReferenceCollector
+from openalex_data.storage import Checkpoint
 
 log = logging.getLogger(__name__)
 
@@ -27,10 +28,10 @@ class DownloadPipeline:
         works = self.config.works
         return [
             CursorDownloader(
-                self.client, "works", self.works_dir / f"year={year}", works.shard_size,
-                works.select, filter_=works.filter_for_year(year),
+                self.client, "works", self.works_dir / folder, works.shard_size,
+                works.select, filter_=filter_,
             )
-            for year in works.years
+            for folder, filter_ in works.partitions.items()
         ]
 
     def entity_downloader(self, entity: EntityConfig) -> Downloader:
@@ -54,17 +55,30 @@ class DownloadPipeline:
     def _id_file(self, entity: EntityConfig) -> Path:
         return self.raw / entity.name / ID_FILE
 
+    def _checkpoint(self, entity: EntityConfig) -> Checkpoint:
+        return Checkpoint(self.raw / entity.name / "_checkpoint.json")
+
     def _collect_references(self, entities: list[EntityConfig]) -> None:
-        pending = {
-            e.name: self._id_file(e)
-            for e in entities
-            if e.mode == "referenced" and not self._id_file(e).exists()
-        }
-        if not pending:
+        # Recollect when the works corpus has changed since the ID lists were written
+        work_downloaders = self.work_downloaders()
+        works_records = sum(d.checkpoint.get("records", 0) for d in work_downloaders)
+        stale = [
+            e for e in entities
+            if e.mode == "referenced"
+            and (not self._id_file(e).exists()
+                 or self._checkpoint(e).get("works_records") != works_records)
+        ]
+        if not stale:
             return
 
         # Require the full works corpus so the ID lists are complete
-        if not all(downloader.done for downloader in self.work_downloaders()):
+        if not all(downloader.done for downloader in work_downloaders):
             raise RuntimeError("Download all works before fetching referenced entities")
-        log.info("Collecting referenced IDs for %s", ", ".join(pending))
-        ReferenceCollector(self.works_dir).collect(pending)
+        log.info("Collecting referenced IDs for %s", ", ".join(e.name for e in stale))
+        added = ReferenceCollector(self.works_dir).collect({e.name: self._id_file(e) for e in stale})
+
+        # Reopen finished entities that gained new IDs
+        for entity in stale:
+            checkpoint = self._checkpoint(entity)
+            done = checkpoint.get("done", False) and not added[entity.name]
+            checkpoint.save(works_records=works_records, done=done)

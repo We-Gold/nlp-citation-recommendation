@@ -24,15 +24,27 @@ class WorksConfig:
     filters: dict[str, str]
     year_start: int
     year_end: int
+    include_other_years: bool = False
     shard_size: int = 10_000
     select: list[str] | None = None
 
     @property
-    def years(self) -> range:
-        return range(self.year_start, self.year_end + 1)
+    def partitions(self) -> dict[str, str]:
+        # Map each partition folder to its filter, one per year in the range
+        partitions = {
+            f"year={year}": self._filter(str(year))
+            for year in range(self.year_start, self.year_end + 1)
+        }
 
-    def filter_for_year(self, year: int) -> str:
-        return format_filter({**self.filters, "publication_year": str(year)})
+        # Add catch-all partitions for works outside the range or without a year
+        if self.include_other_years:
+            partitions[f"year=before-{self.year_start}"] = self._filter(f"<{self.year_start}")
+            partitions[f"year=after-{self.year_end}"] = self._filter(f">{self.year_end}")
+            partitions["year=unknown"] = self._filter("null")
+        return partitions
+
+    def _filter(self, year: str) -> str:
+        return format_filter({**self.filters, "publication_year": year})
 
 
 @dataclass(frozen=True)

@@ -28,9 +28,11 @@ uv run openalex-data parse      # raw JSONL -> data/processed/*.parquet
 Use `--config` to pick another config and `--only works authors ...` to limit which entities run.
 
 The default config gets every work whose primary topic is in subfield 3312 (Sociology and
-Political Science), published 2010–2019 and with an abstract. It then gets the entities those works
-point to: authors, sources, institutions and funders. It also gets the full topic taxonomy and
-all publishers.
+Political Science) that has an abstract, from every publication year: one partition per year
+from 1950 to 2026, plus catch-alls for earlier, later and undated works. It then gets the
+entities those works point to: authors, sources, institutions and funders. It also gets the full
+topic taxonomy and all publishers. When more works are added, rerunning `download` appends any
+newly referenced IDs and fetches only those.
 
 ## Cost and resuming
 

@@ -1,5 +1,5 @@
-# Sociology and Political Science (OpenAlex subfield 3312), works published 2010-2019.
-# Run with: uv run openalex-data download --config configs/soc_polisci_2010_2019.toml
+# Sociology and Political Science (OpenAlex subfield 3312), works from every publication year.
+# Run with: uv run openalex-data download --config configs/soc_polisci.toml
 
 [api]
 base_url = "https://api.openalex.org"
@@ -16,8 +16,11 @@ processed = "data/processed"
 [works]
 # Works without an abstract are skipped.
 filters = { "primary_topic.subfield.id" = "3312", "has_abstract" = "true" }
-year_start = 2010
-year_end = 2019
+# One partition per year from year_start to year_end, plus catch-alls for works
+# before or after the range and works without a publication year.
+year_start = 1950
+year_end = 2026
+include_other_years = true
 shard_size = 10000
 # Every work field except `concepts` (deprecated, replaced by topics),
 # `display_name` (duplicate of title) and `relevance_score` (search-only).
@@ -27,8 +30,8 @@ select = [
     "corresponding_institution_ids", "institutions", "countries_distinct_count",
     "institutions_distinct_count", "primary_location", "best_oa_location", "locations",
     "locations_count", "open_access", "indexed_in", "biblio", "volume", "primary_topic",
-    "topics", "keywords", "mesh", "sustainable_development_goals",
-    "sustainable_development_goals_aurora", "funders", "awards", "apc_list", "apc_paid",
+    "topics", "keywords", "mesh", "sustainable_development_goals", "funders",
+    "awards", "apc_list", "apc_paid",
     "referenced_works", "referenced_works_count", "related_works", "cited_by_count",
     "counts_by_year", "cited_by_percentile_year", "citation_normalized_percentile", "fwci",
     "is_retracted", "is_paratext", "is_xpac", "has_fulltext", "has_content", "content_urls",

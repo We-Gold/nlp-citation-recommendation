@@ -45,5 +45,10 @@ class TopicsTable(TaxonomyTable):
         return {**super().columns, "keywords": pa.list_(pa.string())}
 
     def rows(self, record: dict) -> Iterable[Row]:
+        # Accept keywords as plain strings or as {id, display_name, score} objects
+        keywords = [
+            k.get("display_name") if isinstance(k, dict) else k
+            for k in record.get("keywords") or []
+        ]
         for row in super().rows(record):
-            yield {**row, "keywords": record.get("keywords") or []}
+            yield {**row, "keywords": keywords}

@@ -71,7 +71,11 @@ class OpenAlexClient:
         if not self.config.wait_for_budget:
             raise BudgetExhausted(reset_seconds)
         log.warning("Daily budget exhausted; sleeping %.1fh until reset", reset_seconds / 3600)
-        time.sleep(reset_seconds + 60)
+
+        # Sleep in short steps against the wall clock, since time.sleep pauses while the machine sleeps
+        deadline = time.time() + reset_seconds + 60
+        while time.time() < deadline:
+            time.sleep(min(60, deadline - time.time()))
 
     @staticmethod
     def _backoff(attempt: int) -> int:

@@ -3,6 +3,7 @@ from collections.abc import Callable
 from pathlib import Path
 
 from openalex_data.config import Config
+from openalex_data.parse.abstract import has_abstract
 from openalex_data.parse.authors import AuthorAffiliationsTable, AuthorsTable
 from openalex_data.parse.base import EntityParser, TableParser
 from openalex_data.parse.organizations import (
@@ -51,6 +52,11 @@ TABLES: dict[str, Callable[[], list[TableParser]]] = {
     "domains": lambda: [TaxonomyTable("domains", "domain_id")],
 }
 
+FILTERS: dict[str, Callable[[dict], bool]] = {
+    "works": has_abstract,
+    "cited_works": has_abstract,
+}
+
 
 class ParsePipeline:
     def __init__(self, config: Config):
@@ -67,7 +73,9 @@ class ParsePipeline:
     def parser_for(self, name: str) -> EntityParser:
         raw_dir = self.config.paths.raw / name
         self._warn_if_partial(raw_dir)
-        return EntityParser(raw_dir, self.config.paths.processed, TABLES[name]())
+        return EntityParser(
+            raw_dir, self.config.paths.processed, TABLES[name](), keep=FILTERS.get(name)
+        )
 
     @staticmethod
     def _warn_if_partial(raw_dir: Path) -> None:

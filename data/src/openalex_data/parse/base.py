@@ -1,6 +1,6 @@
 import logging
 from abc import ABC, abstractmethod
-from collections.abc import Iterable
+from collections.abc import Callable, Iterable
 from pathlib import Path
 
 import pyarrow as pa
@@ -55,10 +55,17 @@ class ParquetSink:
 
 
 class EntityParser:
-    def __init__(self, raw_dir: Path, out_dir: Path, tables: list[TableParser]):
+    def __init__(
+        self,
+        raw_dir: Path,
+        out_dir: Path,
+        tables: list[TableParser],
+        keep: Callable[[dict], bool] | None = None,
+    ):
         self.raw_dir = raw_dir
         self.out_dir = out_dir
         self.tables = tables
+        self.keep = keep
 
     def run(self) -> None:
         if not self.raw_dir.exists():
@@ -69,11 +76,24 @@ class EntityParser:
             for t in self.tables
         }
 
-        # Route each raw record through every table built from it
+        # Route each raw record through every table, skipping repeats from cursor paging
+        seen: set[str] = set()
+        duplicates = dropped = 0
         for record in iter_records(self.raw_dir):
+            if record["id"] in seen:
+                duplicates += 1
+                continue
+            seen.add(record["id"])
+            if self.keep and not self.keep(record):
+                dropped += 1
+                continue
             for table in self.tables:
                 sinks[table.name].add(table.rows(record))
 
+        if duplicates:
+            log.info("Skipped %s duplicate records in %s", f"{duplicates:,}", self.raw_dir)
+        if dropped:
+            log.info("Dropped %s records that failed the filter in %s", f"{dropped:,}", self.raw_dir)
         for sink in sinks.values():
             sink.close()
             log.info("Wrote %s rows to %s", f"{sink.rows_written:,}", sink.path)

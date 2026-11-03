@@ -9,3 +9,5 @@ data/processed/*
 
 __marimo__
 .ipynb_checkpoints/
+
+.DS_Store

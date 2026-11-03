@@ -3,7 +3,7 @@ from collections.abc import Callable, Iterable
 from pathlib import Path
 
 from openalex_data.ids import short_id
-from openalex_data.storage import iter_records, write_ids
+from openalex_data.storage import iter_records, read_ids, write_ids
 
 log = logging.getLogger(__name__)
 
@@ -45,7 +45,7 @@ class ReferenceCollector:
     def __init__(self, works_dir: Path):
         self.works_dir = works_dir
 
-    def collect(self, targets: dict[str, Path]) -> None:
+    def collect(self, targets: dict[str, Path]) -> dict[str, int]:
         unknown = set(targets) - set(EXTRACTORS)
         if unknown:
             raise ValueError(f"No reference extractor for: {sorted(unknown)}")
@@ -62,6 +62,12 @@ class ReferenceCollector:
         if "cited_works" in found:
             found["cited_works"] -= corpus
 
+        # Append new IDs after the existing ones so saved download positions stay valid
+        added = {}
         for name, path in targets.items():
-            write_ids(path, found[name])
-            log.info("Collected %s %s IDs", f"{len(found[name]):,}", name)
+            existing = read_ids(path) if path.exists() else []
+            new = sorted(found[name] - set(existing))
+            write_ids(path, existing + new)
+            added[name] = len(new)
+            log.info("Collected %s %s IDs (%s new)", f"{len(found[name]):,}", name, f"{len(new):,}")
+        return added

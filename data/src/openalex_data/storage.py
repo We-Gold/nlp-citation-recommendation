@@ -87,7 +87,7 @@ def iter_records(directory: Path) -> Iterator[dict]:
 def write_ids(path: Path, ids: Iterable[str]) -> None:
     path.parent.mkdir(parents=True, exist_ok=True)
     tmp = path.with_suffix(".tmp")
-    tmp.write_text("\n".join(sorted(ids)) + "\n")
+    tmp.write_text("\n".join(ids) + "\n")
     tmp.rename(path)
 
 

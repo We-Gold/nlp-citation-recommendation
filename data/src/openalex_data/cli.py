@@ -14,7 +14,7 @@ from openalex_data.download.pipeline import DownloadPipeline
 from openalex_data.lock import AlreadyRunning, exclusive_lock
 from openalex_data.parse.pipeline import ParsePipeline
 
-DEFAULT_CONFIG = Path("configs/soc_polisci_2010_2019.toml")
+DEFAULT_CONFIG = Path("configs/soc_polisci.toml")
 
 
 def build_parser() -> argparse.ArgumentParser:
