@@ -1,0 +1,33 @@
+[paths]
+tables = "data/processed"
+output = "data/processed/pipeline"
+
+[preprocess]
+filter_citing_side = true
+threads = 8
+
+[bm25]
+tokenizer = "en_stem"
+index_option = "freq"
+heap_mb = 2048
+threads = 4
+
+[specter2]
+model = "allenai/specter2_base"
+adapter = "allenai/specter2"
+max_length = 512
+batch_size = 64
+shard_size = 100000
+calibration_size = 50000
+calibration_percentiles = [0.1, 99.9]
+device = "auto"
+
+[evaluation]
+year_start = 2000
+year_end = 2025
+per_year = 20
+min_relevant = 5
+seed = 0
+methods = ["bm25", "specter2"]
+metrics = ["recall@30", "precision@15", "map@30", "ndcg@30"]
+batch_size = 64

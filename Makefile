@@ -1,0 +1,98 @@
+CITEREC := uv run citerec
+SAMPLE ?= 10
+LOG_DIR := logs
+
+SHELL := /bin/bash
+
+# Submit any run target to Slurm on Turing with SLURM=1
+SLURM           ?=
+SLURM_PARTITION ?= short
+SLURM_GRES      ?= gpu:1
+SLURM_CPUS      ?= 8
+SLURM_MEM       ?= 32g
+SLURM_TIME      ?= 08:00:00
+SLURM_ACCOUNT   ?=
+SLURM_OPTS      := -p $(SLURM_PARTITION) --gres=$(SLURM_GRES) -c $(SLURM_CPUS) \
+                   --mem=$(SLURM_MEM) -t $(SLURM_TIME) $(if $(SLURM_ACCOUNT),-A $(SLURM_ACCOUNT))
+
+# Run citerec with arguments $(2), logging to $(LOG_DIR)/$(1).log
+ifeq ($(SLURM),)
+define run
+	@mkdir -p $(LOG_DIR)
+	set -o pipefail; PYTHONUNBUFFERED=1 $(CITEREC) $(2) 2>&1 | tee $(LOG_DIR)/$(1).log
+endef
+else
+define run
+	@mkdir -p $(LOG_DIR)
+	@jobid=$$(sbatch --parsable -J citerec-$(1) $(SLURM_OPTS) -o $(LOG_DIR)/$(1).log \
+		--wrap "PYTHONUNBUFFERED=1 $(CITEREC) $(2)") && \
+	echo "Submitted '$(1)' as Slurm job $$jobid -> $(LOG_DIR)/$(1).log" && \
+	echo "  follow: tail -f $(LOG_DIR)/$(1).log   status: squeue -j $$jobid   cancel: scancel $$jobid"
+endef
+endif
+
+STEPS := preprocess bm25 specter2 eval_queries baseline_eval
+
+# Processed OpenAlex tables, shared as a flat zip of parquet files on Google Drive
+DATA_DIR := data/processed
+DATA_ZIP := $(DATA_DIR)/processed.zip
+DATA_URL := https://drive.google.com/file/d/1g4CXINUHVILFuerB-5ZpTHsMXAU5rUzP/view?usp=drive_link
+SETUP_STEPS := preprocess bm25 specter2
+
+.DEFAULT_GOAL := help
+.PHONY: help info data turing-setup pipeline $(STEPS) status sample sample-status
+
+help:
+	@echo "Setup:"
+	@echo "  make data                  download and unzip the processed tables (skipped if present)"
+	@echo "  make turing-setup          make data, uv sync, then build: $(SETUP_STEPS)"
+	@echo "Run targets (add SLURM=1 to submit to Turing):"
+	@echo "  make info                  show the machine and GPU a run would use"
+	@echo "  make pipeline              run every unfinished step"
+	@echo "  make <step>                run one step and its dependencies: $(STEPS)"
+	@echo "  make force-<step>          rebuild one step from scratch"
+	@echo "  make sample SAMPLE=10      run everything on SAMPLE seed papers per year"
+	@echo "Status targets (always local):"
+	@echo "  make status                show each step's progress"
+	@echo "  make sample-status         same, for the sample run"
+
+# Always runs where make is invoked (the login node on Turing), since compute nodes may lack internet
+data:
+	@mkdir -p $(LOG_DIR) $(DATA_DIR)
+	@set -o pipefail; { \
+		if [ -f $(DATA_DIR)/works.parquet ]; then \
+			echo "Processed tables already in $(DATA_DIR); skipping download"; \
+		else \
+			echo "Downloading processed tables to $(DATA_ZIP)"; \
+			uvx gdown --fuzzy --continue "$(DATA_URL)" -O $(DATA_ZIP) && \
+			echo "Unzipping into $(DATA_DIR)" && \
+			unzip -o $(DATA_ZIP) -d $(DATA_DIR) && \
+			rm $(DATA_ZIP) && \
+			echo "Done: $$(ls $(DATA_DIR)/*.parquet | wc -l) tables in $(DATA_DIR)"; \
+		fi; \
+	} 2>&1 | tee $(LOG_DIR)/data.log
+
+turing-setup: data
+	set -o pipefail; uv sync 2>&1 | tee $(LOG_DIR)/turing-setup-sync.log
+	$(call run,turing-setup,run $(SETUP_STEPS))
+
+info:
+	$(call run,info,info)
+
+pipeline:
+	$(call run,pipeline,run)
+
+$(STEPS):
+	$(call run,$@,run $@)
+
+force-%:
+	$(call run,force-$*,run $* --force $*)
+
+sample:
+	$(call run,sample-$(SAMPLE),--sample $(SAMPLE) run)
+
+status:
+	@$(CITEREC) status
+
+sample-status:
+	@$(CITEREC) --sample $(SAMPLE) status
