@@ -33,11 +33,21 @@ endif
 
 STEPS := preprocess bm25 specter2 eval_queries baseline_eval
 
+# Processed OpenAlex tables, shared as a flat zip of parquet files on Google Drive
+DATA_DIR := data/processed
+DATA_ZIP := $(DATA_DIR)/processed.zip
+DATA_URL := https://drive.google.com/file/d/1g4CXINUHVILFuerB-5ZpTHsMXAU5rUzP/view?usp=drive_link
+SETUP_STEPS := preprocess bm25 specter2
+
 .DEFAULT_GOAL := help
-.PHONY: help pipeline $(STEPS) status sample sample-status
+.PHONY: help info data turing-setup pipeline $(STEPS) status sample sample-status
 
 help:
+	@echo "Setup:"
+	@echo "  make data                  download and unzip the processed tables (skipped if present)"
+	@echo "  make turing-setup          make data, uv sync, then build: $(SETUP_STEPS)"
 	@echo "Run targets (add SLURM=1 to submit to Turing):"
+	@echo "  make info                  show the machine and GPU a run would use"
 	@echo "  make pipeline              run every unfinished step"
 	@echo "  make <step>                run one step and its dependencies: $(STEPS)"
 	@echo "  make force-<step>          rebuild one step from scratch"
@@ -45,6 +55,29 @@ help:
 	@echo "Status targets (always local):"
 	@echo "  make status                show each step's progress"
 	@echo "  make sample-status         same, for the sample run"
+
+# Always runs where make is invoked (the login node on Turing), since compute nodes may lack internet
+data:
+	@mkdir -p $(LOG_DIR) $(DATA_DIR)
+	@set -o pipefail; { \
+		if [ -f $(DATA_DIR)/works.parquet ]; then \
+			echo "Processed tables already in $(DATA_DIR); skipping download"; \
+		else \
+			echo "Downloading processed tables to $(DATA_ZIP)"; \
+			uvx gdown --fuzzy --continue "$(DATA_URL)" -O $(DATA_ZIP) && \
+			echo "Unzipping into $(DATA_DIR)" && \
+			unzip -o $(DATA_ZIP) -d $(DATA_DIR) && \
+			rm $(DATA_ZIP) && \
+			echo "Done: $$(ls $(DATA_DIR)/*.parquet | wc -l) tables in $(DATA_DIR)"; \
+		fi; \
+	} 2>&1 | tee $(LOG_DIR)/data.log
+
+turing-setup: data
+	set -o pipefail; uv sync 2>&1 | tee $(LOG_DIR)/turing-setup-sync.log
+	$(call run,turing-setup,run $(SETUP_STEPS))
+
+info:
+	$(call run,info,info)
 
 pipeline:
 	$(call run,pipeline,run)

@@ -5,6 +5,7 @@ from pathlib import Path
 from tqdm.contrib.logging import logging_redirect_tqdm
 
 from citerec.config import Config
+from citerec.environment import log_environment
 from citerec.pipeline import Step, run_pipeline
 from citerec.steps import build_steps
 
@@ -24,6 +25,7 @@ def build_parser() -> argparse.ArgumentParser:
     run.add_argument("--force", nargs="+", default=[], help="Steps to rebuild from scratch")
 
     commands.add_parser("status", help="Show each step's progress")
+    commands.add_parser("info", help="Show the machine, Slurm job and GPU a run would use")
     return parser
 
 
@@ -50,6 +52,10 @@ def main() -> None:
 
     if args.command == "status":
         print_status(config, steps)
+        return
+
+    log_environment(config)
+    if args.command == "info":
         return
 
     with logging_redirect_tqdm():
