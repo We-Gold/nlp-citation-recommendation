@@ -79,7 +79,7 @@ data: uv
 			echo "Processed tables already in $(DATA_DIR); skipping download"; \
 		else \
 			echo "Downloading processed tables to $(DATA_ZIP)"; \
-			uvx gdown --fuzzy --continue "$(DATA_URL)" -O $(DATA_ZIP) && \
+			uvx gdown --continue "$(DATA_URL)" -O $(DATA_ZIP) && \
 			echo "Unzipping into $(DATA_DIR)" && \
 			unzip -o $(DATA_ZIP) -d $(DATA_DIR) && \
 			rm $(DATA_ZIP) && \
