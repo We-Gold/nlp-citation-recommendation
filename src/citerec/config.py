@@ -50,12 +50,32 @@ class EvaluationConfig:
 
 
 @dataclass(frozen=True)
+class GraphCoverageConfig:
+    seed_methods: tuple[str, ...] = ("bm25", "specter2")
+    seed_depth: int = 20
+    max_hops: int = 3
+    # Relations to step through, combined with "+": references, cited_by, authors, venue
+    relations: tuple[str, ...] = (
+        "references",
+        "cited_by",
+        "references+cited_by",
+        "authors",
+        "references+authors",
+        "references+cited_by+authors",
+        "venue",
+    )
+    # Stop growing a subgraph once it holds this many works
+    max_nodes: int = 500_000
+
+
+@dataclass(frozen=True)
 class Config:
     paths: PathsConfig = field(default_factory=PathsConfig)
     preprocess: PreprocessConfig = field(default_factory=PreprocessConfig)
     bm25: Bm25Config = field(default_factory=Bm25Config)
     specter2: Specter2Config = field(default_factory=Specter2Config)
     evaluation: EvaluationConfig = field(default_factory=EvaluationConfig)
+    graph_coverage: GraphCoverageConfig = field(default_factory=GraphCoverageConfig)
     sample: int | None = None
 
     @classmethod
@@ -70,6 +90,7 @@ class Config:
             bm25=Bm25Config(**section(raw, "bm25")),
             specter2=Specter2Config(**section(raw, "specter2")),
             evaluation=EvaluationConfig(**section(raw, "evaluation")),
+            graph_coverage=GraphCoverageConfig(**section(raw, "graph_coverage")),
             sample=sample,
         )
 

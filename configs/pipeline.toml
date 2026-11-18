@@ -31,3 +31,20 @@ seed = 0
 methods = ["bm25", "specter2"]
 metrics = ["recall@30", "precision@15", "map@30", "ndcg@30"]
 batch_size = 64
+
+[graph_coverage]
+seed_methods = ["bm25", "specter2"]
+seed_depth = 20
+max_hops = 3
+# Combine references, cited_by, authors and venue with "+"; one hop through an author or venue
+# means work -> shared author/venue -> another work
+relations = [
+    "references",
+    "cited_by",
+    "references+cited_by",
+    "authors",
+    "references+authors",
+    "references+cited_by+authors",
+    "venue",
+]
+max_nodes = 500000

@@ -6,12 +6,13 @@ from citerec.pipeline import Step
 from citerec.steps.baseline_eval import BaselineEvalStep
 from citerec.steps.bm25 import Bm25Step
 from citerec.steps.eval_queries import EvalQueriesStep
+from citerec.steps.graph_coverage import GraphCoverageStep
 from citerec.steps.preprocess import PreprocessStep
 from citerec.steps.specter2 import Specter2Step
 
 log = logging.getLogger(__name__)
 
-STEP_CLASSES: tuple[type[Step], ...] = (PreprocessStep, Bm25Step, Specter2Step, EvalQueriesStep, BaselineEvalStep)
+STEP_CLASSES: tuple[type[Step], ...] = (PreprocessStep, Bm25Step, Specter2Step, EvalQueriesStep, BaselineEvalStep, GraphCoverageStep)
 
 # Steps that build the searchable corpus, which a sample run can borrow from the full run
 CORPUS_STEPS = ("preprocess", "bm25", "specter2")

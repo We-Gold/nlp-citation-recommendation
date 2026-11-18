@@ -15,8 +15,10 @@ SLURM_CPUS      ?= 8
 SLURM_MEM       ?= 32g
 SLURM_TIME      ?= 08:00:00
 SLURM_ACCOUNT   ?=
+SLURM_NODE      ?=
 SLURM_OPTS      := -p $(SLURM_PARTITION) --gres=$(SLURM_GRES) -c $(SLURM_CPUS) \
-                   --mem=$(SLURM_MEM) -t $(SLURM_TIME) $(if $(SLURM_ACCOUNT),-A $(SLURM_ACCOUNT))
+                   --mem=$(SLURM_MEM) -t $(SLURM_TIME) $(if $(SLURM_ACCOUNT),-A $(SLURM_ACCOUNT)) \
+                   $(if $(SLURM_NODE),-w $(SLURM_NODE))
 
 # Run citerec with arguments $(2), logging to $(LOG_DIR)/$(1).log
 ifeq ($(SLURM),)
@@ -34,7 +36,7 @@ define run
 endef
 endif
 
-STEPS := preprocess bm25 specter2 eval_queries baseline_eval
+STEPS := preprocess bm25 specter2 eval_queries baseline_eval graph_coverage
 
 # Processed OpenAlex tables, shared as a flat zip of parquet files on Google Drive
 DATA_DIR := data/processed
