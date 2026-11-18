@@ -4,6 +4,9 @@ LOG_DIR := logs
 
 SHELL := /bin/bash
 
+# uv's installer puts it in ~/.local/bin, which may not be on PATH yet
+export PATH := $(HOME)/.local/bin:$(PATH)
+
 # Submit any run target to Slurm on Turing with SLURM=1
 SLURM           ?=
 SLURM_PARTITION ?= short
@@ -40,12 +43,13 @@ DATA_URL := https://drive.google.com/file/d/1g4CXINUHVILFuerB-5ZpTHsMXAU5rUzP/vi
 SETUP_STEPS := preprocess bm25 specter2
 
 .DEFAULT_GOAL := help
-.PHONY: help info data turing-setup pipeline $(STEPS) status sample sample-status
+.PHONY: help info uv data turing-setup pipeline $(STEPS) status sample sample-status
 
 help:
 	@echo "Setup:"
+	@echo "  make uv                    install uv if it's missing"
 	@echo "  make data                  download and unzip the processed tables (skipped if present)"
-	@echo "  make turing-setup          make data, uv sync, then build: $(SETUP_STEPS)"
+	@echo "  make turing-setup          make uv and data, uv sync, then build: $(SETUP_STEPS)"
 	@echo "Run targets (add SLURM=1 to submit to Turing):"
 	@echo "  make info                  show the machine and GPU a run would use"
 	@echo "  make pipeline              run every unfinished step"
@@ -56,8 +60,19 @@ help:
 	@echo "  make status                show each step's progress"
 	@echo "  make sample-status         same, for the sample run"
 
+uv:
+	@mkdir -p $(LOG_DIR)
+	@set -o pipefail; { \
+		if command -v uv >/dev/null; then \
+			echo "uv already installed: $$(uv --version)"; \
+		else \
+			echo "Installing uv" && curl -LsSf https://astral.sh/uv/install.sh | sh && \
+			echo "Installed $$(uv --version)"; \
+		fi; \
+	} 2>&1 | tee $(LOG_DIR)/uv.log
+
 # Always runs where make is invoked (the login node on Turing), since compute nodes may lack internet
-data:
+data: uv
 	@mkdir -p $(LOG_DIR) $(DATA_DIR)
 	@set -o pipefail; { \
 		if [ -f $(DATA_DIR)/works.parquet ]; then \
@@ -72,7 +87,7 @@ data:
 		fi; \
 	} 2>&1 | tee $(LOG_DIR)/data.log
 
-turing-setup: data
+turing-setup: uv data
 	set -o pipefail; uv sync 2>&1 | tee $(LOG_DIR)/turing-setup-sync.log
 	$(call run,turing-setup,run $(SETUP_STEPS))
 
