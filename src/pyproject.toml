@@ -1,0 +1,26 @@
+[project]
+name = "citerec"
+version = "0.1.0"
+description = "Citation recommendation pipeline: clean tables, BM25 index, SPECTER2 embeddings."
+requires-python = ">=3.12"
+dependencies = [
+    "adapters>=1.3",
+    "duckdb>=2.0.0",
+    "numpy>=2.5.4",
+    "pyarrow>=17",
+    "tantivy>=0.27.0",
+    "torch>=2.15.0",
+    "tqdm>=4.66",
+    "transformers>=4.57.6,<4.58",
+]
+
+[project.scripts]
+citerec = "citerec.cli:main"
+
+[build-system]
+requires = ["uv_build>=0.8,<0.13"]
+build-backend = "uv_build"
+
+[tool.uv.build-backend]
+module-name = "citerec"
+module-root = ""
