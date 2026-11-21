@@ -38,13 +38,20 @@ class Specter2Config:
 
 
 @dataclass(frozen=True)
+class RrfConfig:
+    k: int = 60
+    sources: tuple[str, ...] = ("bm25", "specter2")
+    candidate_depth: int = 1000
+
+
+@dataclass(frozen=True)
 class EvaluationConfig:
     year_start: int = 2000
     year_end: int = 2025
     per_year: int = 20
     min_relevant: int = 5
     seed: int = 0
-    methods: tuple[str, ...] = ("bm25", "specter2")
+    methods: tuple[str, ...] = ("bm25", "specter2", "rrf")
     metrics: tuple[str, ...] = ("recall@30", "precision@15", "map@30", "ndcg@30")
     batch_size: int = 64
 
@@ -55,6 +62,7 @@ class Config:
     preprocess: PreprocessConfig = field(default_factory=PreprocessConfig)
     bm25: Bm25Config = field(default_factory=Bm25Config)
     specter2: Specter2Config = field(default_factory=Specter2Config)
+    rrf: RrfConfig = field(default_factory=RrfConfig)
     evaluation: EvaluationConfig = field(default_factory=EvaluationConfig)
     sample: int | None = None
 
@@ -69,6 +77,7 @@ class Config:
             preprocess=PreprocessConfig(**section(raw, "preprocess")),
             bm25=Bm25Config(**section(raw, "bm25")),
             specter2=Specter2Config(**section(raw, "specter2")),
+            rrf=RrfConfig(**section(raw, "rrf")),
             evaluation=EvaluationConfig(**section(raw, "evaluation")),
             sample=sample,
         )

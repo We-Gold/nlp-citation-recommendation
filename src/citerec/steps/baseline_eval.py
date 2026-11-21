@@ -15,10 +15,10 @@ log = logging.getLogger(__name__)
 
 
 class BaselineEvalStep(Step):
-    """Measure how well BM25 and SPECTER2 recover each sampled paper's real citations."""
+    """Measure how well BM25, SPECTER2 and RRF recover each sampled paper's real citations."""
 
     name = "baseline_eval"
-    depends_on = ("eval_queries", "bm25", "specter2")
+    depends_on = ("eval_queries", "bm25", "specter2", "rrf")
 
     def params(self) -> dict[str, Any]:
         return {"methods": self.config.evaluation.methods, "metrics": self.config.evaluation.metrics}
@@ -36,7 +36,7 @@ class BaselineEvalStep(Step):
         for method in settings.methods:
             step = self.steps.get(method)
             if not isinstance(step, RetrieverStep):
-                raise ValueError(f"Unknown method {method!r}; it must name a retriever step like bm25 or specter2")
+                raise ValueError(f"Unknown method {method!r}; it must name a retriever step like bm25, specter2 or rrf")
 
             retriever = step.retriever()
             results.extend(evaluate(retriever, cases, metrics, settings.batch_size))

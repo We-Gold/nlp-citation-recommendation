@@ -4,9 +4,17 @@ from citerec.steps.baseline_eval import BaselineEvalStep
 from citerec.steps.bm25 import Bm25Step
 from citerec.steps.eval_queries import EvalQueriesStep
 from citerec.steps.preprocess import PreprocessStep
+from citerec.steps.rrf import RrfStep
 from citerec.steps.specter2 import Specter2Step
 
-STEP_CLASSES: tuple[type[Step], ...] = (PreprocessStep, Bm25Step, Specter2Step, EvalQueriesStep, BaselineEvalStep)
+STEP_CLASSES: tuple[type[Step], ...] = (
+    PreprocessStep,
+    Bm25Step,
+    Specter2Step,
+    RrfStep,
+    EvalQueriesStep,
+    BaselineEvalStep,
+)
 
 
 def build_steps(config: Config) -> dict[str, Step]:

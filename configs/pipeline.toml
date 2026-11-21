@@ -22,12 +22,17 @@ calibration_size = 50000
 calibration_percentiles = [0.1, 99.9]
 device = "auto"
 
+[rrf]
+k = 60
+sources = ["bm25", "specter2"]
+candidate_depth = 1000
+
 [evaluation]
 year_start = 2000
 year_end = 2025
 per_year = 20
 min_relevant = 5
 seed = 0
-methods = ["bm25", "specter2"]
+methods = ["bm25", "specter2", "rrf"]
 metrics = ["recall@30", "precision@15", "map@30", "ndcg@30"]
 batch_size = 64

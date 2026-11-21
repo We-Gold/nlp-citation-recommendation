@@ -34,7 +34,7 @@ define run
 endef
 endif
 
-STEPS := preprocess bm25 specter2 eval_queries baseline_eval
+STEPS := preprocess bm25 specter2 rrf eval_queries baseline_eval
 
 # Processed OpenAlex tables, shared as a flat zip of parquet files on Google Drive
 DATA_DIR := data/processed
