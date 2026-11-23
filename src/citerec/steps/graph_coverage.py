@@ -21,6 +21,7 @@ class GraphCoverageStep(Step):
 
     name = "graph_coverage"
     depends_on = ("preprocess", "eval_queries", "baseline_eval")
+    per_split = True
 
     def params(self) -> dict[str, Any]:
         settings = self.config.graph_coverage

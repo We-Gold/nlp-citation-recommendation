@@ -32,11 +32,14 @@ class Step(ABC):
 
     name: ClassVar[str]
     depends_on: ClassVar[tuple[str, ...]] = ()
+    # Steps that work on a query set keep one output folder per split; test keeps the plain name
+    per_split: ClassVar[bool] = False
 
     def __init__(self, config: Config, steps: dict[str, "Step"]):
         self.config = config
         self.steps = steps
-        self.directory = config.output_dir / self.name
+        folder = self.name if not self.per_split or config.split == "test" else f"{self.name}-{config.split}"
+        self.directory = config.output_dir / folder
 
     @abstractmethod
     def params(self) -> dict[str, Any]:

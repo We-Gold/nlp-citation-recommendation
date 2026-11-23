@@ -19,6 +19,7 @@ class BaselineEvalStep(Step):
     """Measure how well each configured method recovers each sampled paper's real citations."""
 
     name = "baseline_eval"
+    per_split = True
 
     def __init__(self, config: Config, steps: dict[str, Step]):
         super().__init__(config, steps)
@@ -64,8 +65,9 @@ class BaselineEvalStep(Step):
 def log_summary(summary: list[dict[str, Any]], metric_names: list[str]) -> None:
     """Log each method's overall scores as a small table."""
 
-    log.info("%-10s %7s  %s", "method", "papers", "  ".join(f"{name:>12s}" for name in metric_names))
+    width = max(len("method"), *(len(row["method"]) for row in summary))
+    log.info("%-*s %7s  %s", width, "method", "papers", "  ".join(f"{name:>12s}" for name in metric_names))
     for row in summary:
         if row["scope"] == "all":
             scores = "  ".join(f"{row[name]:12.4f}" for name in metric_names)
-            log.info("%-10s %7d  %s", row["method"], row["papers"], scores)
+            log.info("%-*s %7d  %s", width, row["method"], row["papers"], scores)

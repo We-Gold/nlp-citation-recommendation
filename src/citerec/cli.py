@@ -18,6 +18,7 @@ def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(prog="citerec")
     parser.add_argument("--config", type=Path, default=DEFAULT_CONFIG)
     parser.add_argument("--sample", type=int, help="Run on this many seed papers per evaluation year, plus the works they cite")
+    parser.add_argument("--split", default="test", help="Query set to evaluate on, from evaluation.splits (default: test)")
     commands = parser.add_subparsers(dest="command", required=True)
 
     run = commands.add_parser("run", help="Run steps that aren't done yet, with their dependencies")
@@ -47,7 +48,8 @@ def main() -> None:
         logging.getLogger(noisy_logger).setLevel(logging.WARNING)
 
     args = build_parser().parse_args()
-    config = Config.load(args.config, sample=args.sample)
+    config = Config.load(args.config, sample=args.sample, split=args.split)
+    config.split_range()
     steps = build_steps(config)
 
     if args.command == "status":

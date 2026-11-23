@@ -72,14 +72,44 @@ class WalkConfig:
     temperature: float = 0.1
     max_tries: int = 16
     seed: int = 0
+    # Ranks works by visits × exp(relevance × cosine to the query); 0 ranks by visits alone
+    relevance: float = 0.0
     relations: dict[str, float] = field(default_factory=lambda: dict(DEFAULT_RELATIONS))
+
+
+@dataclass(frozen=True)
+class SeedRefsConfig:
+    seeds: int = 50
+
+
+@dataclass(frozen=True)
+class VerifyConfig:
+    reference: str = "rrf"
+    # Recommendations per paper that the popularity and long-tail checks look at
+    depth: int = 30
+    resamples: int = 10_000
+    seed: int = 0
+    # Share of true citations, by citation count, that count as long-tail
+    long_tail: float = 0.5
+    # Extra walk seeds to rerun, measuring how much the scores move between random runs
+    walk_seeds: tuple[int, ...] = (1, 2)
+
+
+@dataclass(frozen=True)
+class WalkSweepConfig:
+    # Each variant overrides [walk] settings; its relations are merged into the base weights
+    variants: tuple[dict[str, Any], ...] = ()
+
+
+# Query sets drawn from one shuffled order per year, test first, so they never overlap
+DEFAULT_SPLITS = {"test": 20, "tune": 20, "train": 100}
 
 
 @dataclass(frozen=True)
 class EvaluationConfig:
     year_start: int = 2000
     year_end: int = 2025
-    per_year: int = 20
+    splits: dict[str, int] = field(default_factory=lambda: dict(DEFAULT_SPLITS))
     min_relevant: int = 5
     seed: int = 0
     methods: tuple[str, ...] = ("bm25", "specter2", "rrf")
@@ -115,12 +145,16 @@ class Config:
     rrf: RrfConfig = field(default_factory=RrfConfig)
     graph: GraphConfig = field(default_factory=GraphConfig)
     walk: WalkConfig = field(default_factory=WalkConfig)
+    seed_refs: SeedRefsConfig = field(default_factory=SeedRefsConfig)
     evaluation: EvaluationConfig = field(default_factory=EvaluationConfig)
     graph_coverage: GraphCoverageConfig = field(default_factory=GraphCoverageConfig)
+    verify: VerifyConfig = field(default_factory=VerifyConfig)
+    walk_sweep: WalkSweepConfig = field(default_factory=WalkSweepConfig)
     sample: int | None = None
+    split: str = "test"
 
     @classmethod
-    def load(cls, path: Path, sample: int | None = None) -> "Config":
+    def load(cls, path: Path, sample: int | None = None, split: str = "test") -> "Config":
         """Read settings from a TOML file, using defaults for anything it leaves out."""
 
         raw = tomllib.loads(path.read_text()) if path.exists() else {}
@@ -133,10 +167,32 @@ class Config:
             rrf=RrfConfig(**section(raw, "rrf")),
             graph=GraphConfig(**section(raw, "graph")),
             walk=WalkConfig(**section(raw, "walk")),
+            seed_refs=SeedRefsConfig(**section(raw, "seed_refs")),
             evaluation=EvaluationConfig(**section(raw, "evaluation")),
             graph_coverage=GraphCoverageConfig(**section(raw, "graph_coverage")),
+            verify=VerifyConfig(**section(raw, "verify")),
+            walk_sweep=WalkSweepConfig(**section(raw, "walk_sweep")),
             sample=sample,
+            split=split,
         )
+
+    def split_range(self) -> tuple[int, int]:
+        """Ranks (offset, count) per year that this run's query set takes, test first."""
+
+        splits = self.evaluation.splits
+        if self.split not in splits:
+            raise ValueError(f"Unknown split {self.split!r}; choose from {', '.join(splits)}")
+
+        # Sample runs only have room for `sample` papers per year
+        sizes = {name: size if self.sample is None else min(size, self.sample) for name, size in splits.items()}
+        order = ["test", *(name for name in splits if name != "test")] if "test" in splits else list(splits)
+
+        offset = 0
+        for name in order:
+            if name == self.split:
+                return offset, sizes[name]
+            offset += sizes[name]
+        raise AssertionError("unreachable")
 
     @property
     def output_dir(self) -> Path:

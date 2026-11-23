@@ -13,25 +13,21 @@ class EvalQueriesStep(Step):
 
     name = "eval_queries"
     depends_on = ("preprocess",)
+    per_split = True
 
     @property
     def queries_path(self) -> Path:
         return self.directory / "queries.parquet"
 
-    @property
-    def per_year(self) -> int:
-        """Papers to take from each year, which a sample run caps at its seeds per year."""
-
-        if self.config.sample is None:
-            return self.config.evaluation.per_year
-        return min(self.config.evaluation.per_year, self.config.sample)
-
     def params(self) -> dict[str, Any]:
         settings = self.config.evaluation
+        offset, per_year = self.config.split_range()
         return {
             "year_start": settings.year_start,
             "year_end": settings.year_end,
-            "per_year": self.per_year,
+            "split": self.config.split,
+            "offset": offset,
+            "per_year": per_year,
             "min_relevant": settings.min_relevant,
             "seed": settings.seed,
         }
@@ -41,6 +37,7 @@ class EvalQueriesStep(Step):
 
     def run(self) -> dict[str, Any]:
         settings = self.config.evaluation
+        offset, per_year = self.config.split_range()
         preprocess = self.steps["preprocess"]
         works = read_parquet(preprocess.works_path)
         connection = duckdb.connect()
@@ -49,7 +46,7 @@ class EvalQueriesStep(Step):
         create_eligible(connection, works, read_parquet(preprocess.directory / "work_references.parquet"), settings)
         copy_query(connection, f"""
             SELECT sampled.*, works.title, works.abstract
-            FROM ({sample_by_year(self.per_year, settings.seed)}) sampled
+            FROM ({sample_by_year(per_year, settings.seed, offset)}) sampled
             JOIN {works} works USING (work_id)
             ORDER BY sampled.year, sampled.work_id
         """, self.queries_path)
@@ -57,7 +54,7 @@ class EvalQueriesStep(Step):
         # Count the sampled papers and the years that came up short
         sampled = read_parquet(self.queries_path)
         full_years = scalar(connection, f"""
-            SELECT count(*) FROM (SELECT year FROM {sampled} GROUP BY year HAVING count(*) >= {self.per_year})
+            SELECT count(*) FROM (SELECT year FROM {sampled} GROUP BY year HAVING count(*) >= {per_year})
         """)
         counts = {
             "queries": scalar(connection, f"SELECT count(*) FROM {sampled}"),

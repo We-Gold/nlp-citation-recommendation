@@ -55,7 +55,8 @@ funder = 0.02
 [evaluation]
 year_start = 2000
 year_end = 2025
-per_year = 20
+# Papers per year in each query set, drawn from one shuffled order: test first, then the rest in order
+splits = { test = 20, tune = 20, train = 100 }
 min_relevant = 5
 seed = 0
 methods = ["bm25", "specter2", "rrf", "walk"]
