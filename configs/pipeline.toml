@@ -82,3 +82,11 @@ relations = [
     "venue",
 ]
 max_nodes = 500000
+
+[verify]
+reference = "rrf"
+depth = 30
+resamples = 10000
+seed = 0
+long_tail = 0.5
+walk_seeds = [1, 2]
