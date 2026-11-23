@@ -27,6 +27,9 @@ k = 60
 sources = ["bm25", "specter2"]
 candidate_depth = 1000
 
+[graph]
+threads = 8
+
 [evaluation]
 year_start = 2000
 year_end = 2025

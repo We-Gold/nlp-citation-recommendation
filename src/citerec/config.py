@@ -45,6 +45,11 @@ class RrfConfig:
 
 
 @dataclass(frozen=True)
+class GraphConfig:
+    threads: int = 8
+
+
+@dataclass(frozen=True)
 class EvaluationConfig:
     year_start: int = 2000
     year_end: int = 2025
@@ -63,6 +68,7 @@ class Config:
     bm25: Bm25Config = field(default_factory=Bm25Config)
     specter2: Specter2Config = field(default_factory=Specter2Config)
     rrf: RrfConfig = field(default_factory=RrfConfig)
+    graph: GraphConfig = field(default_factory=GraphConfig)
     evaluation: EvaluationConfig = field(default_factory=EvaluationConfig)
     sample: int | None = None
 
@@ -78,6 +84,7 @@ class Config:
             bm25=Bm25Config(**section(raw, "bm25")),
             specter2=Specter2Config(**section(raw, "specter2")),
             rrf=RrfConfig(**section(raw, "rrf")),
+            graph=GraphConfig(**section(raw, "graph")),
             evaluation=EvaluationConfig(**section(raw, "evaluation")),
             sample=sample,
         )
