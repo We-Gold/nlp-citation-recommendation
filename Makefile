@@ -1,5 +1,8 @@
-CITEREC := uv run citerec
+SPLIT ?=
+CITEREC := uv run citerec $(if $(SPLIT),--split $(SPLIT))
 SAMPLE ?= 10
+# Logs and job names carry the split, so runs on different query sets don't overwrite each other
+RUN_SUFFIX := $(if $(SPLIT),-$(SPLIT))
 LOG_DIR := logs
 
 SHELL := /bin/bash
@@ -25,23 +28,24 @@ SLURM_OPTS       = -p $(SLURM_PARTITION) $(if $(SLURM_GRES),--gres=$(SLURM_GRES)
 ifeq ($(SLURM),)
 define run
 	@mkdir -p $(LOG_DIR)
-	set -o pipefail; PYTHONUNBUFFERED=1 $(CITEREC) $(2) 2>&1 | tee $(LOG_DIR)/$(1).log
+	set -o pipefail; PYTHONUNBUFFERED=1 $(CITEREC) $(2) 2>&1 | tee $(LOG_DIR)/$(1)$(RUN_SUFFIX).log
 endef
 else
 define run
 	@mkdir -p $(LOG_DIR)
-	@jobid=$$(sbatch --parsable -J citerec-$(1) $(SLURM_OPTS) -o $(LOG_DIR)/$(1).log \
+	@jobid=$$(sbatch --parsable -J citerec-$(1)$(RUN_SUFFIX) $(SLURM_OPTS) -o $(LOG_DIR)/$(1)$(RUN_SUFFIX).log \
 		--wrap "PYTHONUNBUFFERED=1 $(CITEREC) $(2)") && \
-	echo "Submitted '$(1)' as Slurm job $$jobid -> $(LOG_DIR)/$(1).log" && \
-	echo "  follow: tail -f $(LOG_DIR)/$(1).log   status: squeue -j $$jobid   cancel: scancel $$jobid"
+	echo "Submitted '$(1)$(RUN_SUFFIX)' as Slurm job $$jobid -> $(LOG_DIR)/$(1)$(RUN_SUFFIX).log" && \
+	echo "  follow: tail -f $(LOG_DIR)/$(1)$(RUN_SUFFIX).log   status: squeue -j $$jobid   cancel: scancel $$jobid"
 endef
 endif
 
-STEPS := preprocess bm25 specter2 rrf graph walk eval_queries baseline_eval graph_coverage
+STEPS := preprocess bm25 specter2 rrf graph walk most_cited seed_refs eval_queries baseline_eval graph_coverage verify walk_sweep
 
-# The graph, the walks and the evaluation run on CPU; the graph build holds every relation in memory at once
-graph force-graph walk force-walk walk-eval baseline_eval force-baseline_eval: SLURM_GRES =
-graph force-graph walk-eval baseline_eval force-baseline_eval: SLURM_MEM = 64g
+# Everything from the graph on runs on CPU; the graph build and the evaluations hold the graph and embeddings in memory
+CPU_STEPS := graph walk most_cited seed_refs baseline_eval graph_coverage verify walk_sweep
+$(CPU_STEPS) $(addprefix force-,$(CPU_STEPS)) walk-eval: SLURM_GRES =
+$(CPU_STEPS) $(addprefix force-,$(CPU_STEPS)) walk-eval: SLURM_MEM = 64g
 
 # Processed OpenAlex tables, shared as a flat zip of parquet files on Google Drive
 DATA_DIR := data/processed
@@ -65,6 +69,9 @@ help:
 	@echo "  make sample SAMPLE=10      evaluate SAMPLE papers per year (on the full corpus if built,"
 	@echo "                            else on a corpus of those papers and their citations)"
 	@echo "  make walk-eval             build the graph if needed, then score the walk baseline (with the others)"
+	@echo "  make verify                significance, popularity, long-tail and leakage checks on baseline_eval"
+	@echo "  make walk_sweep SPLIT=tune compare the [walk_sweep] variants on the tune queries"
+	@echo "  SPLIT=tune|train           run any evaluation target on another query set (default: test)"
 	@echo "Status targets (always local):"
 	@echo "  make status                show each step's progress"
 	@echo "  make sample-status         same, for the sample run"
