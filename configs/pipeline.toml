@@ -52,6 +52,9 @@ topic = 0.05
 institution = 0.03
 funder = 0.02
 
+[seed_refs]
+seeds = 50
+
 [evaluation]
 year_start = 2000
 year_end = 2025
@@ -59,8 +62,8 @@ year_end = 2025
 splits = { test = 20, tune = 20, train = 100 }
 min_relevant = 5
 seed = 0
-methods = ["bm25", "specter2", "rrf", "walk"]
-metrics = ["recall@30", "precision@15", "map@30", "ndcg@30"]
+methods = ["most_cited", "bm25", "specter2", "rrf", "seed_refs", "walk"]
+metrics = ["recall@30", "precision@15", "map@30", "ndcg@30", "recall@100", "recall@500"]
 batch_size = 64
 
 [graph_coverage]

@@ -4,6 +4,7 @@ from dataclasses import replace
 from citerec.config import Config
 from citerec.pipeline import Step
 from citerec.steps.baseline_eval import BaselineEvalStep
+from citerec.steps.baselines import MostCitedStep, SeedRefsStep
 from citerec.steps.bm25 import Bm25Step
 from citerec.steps.eval_queries import EvalQueriesStep
 from citerec.steps.graph import GraphStep
@@ -22,6 +23,8 @@ STEP_CLASSES: tuple[type[Step], ...] = (
     RrfStep,
     GraphStep,
     WalkStep,
+    MostCitedStep,
+    SeedRefsStep,
     EvalQueriesStep,
     BaselineEvalStep,
     GraphCoverageStep,

@@ -3,8 +3,8 @@ from typing import Any
 
 from citerec.pipeline import RetrieverStep
 from citerec.retrieval.graph import Graph
-from citerec.retrieval.specter2 import Specter2Retriever
 from citerec.retrieval.walk import WalkRetriever
+from citerec.steps.rrf import load_rrf_with_specter2
 
 
 class WalkStep(RetrieverStep):
@@ -18,24 +18,17 @@ class WalkStep(RetrieverStep):
 
     def run(self) -> dict[str, Any]:
         # Nothing to build since walks happen at search time, but catch unknown relations early
-        return {"relations": len(self._relation_names())}
+        return {"relations": len(self.relation_names(self.config.walk.relations))}
 
     def retriever(self) -> WalkRetriever:
-        rrf = self.steps["rrf"].retriever()
-
-        # Share the embeddings RRF already loaded instead of loading them twice
-        specter2 = next((source for source in rrf.sources if isinstance(source, Specter2Retriever)), None)
-        if specter2 is None:
-            specter2 = self.steps["specter2"].retriever()
-
-        graph = Graph(self.steps["graph"].directory, self._relation_names())
+        rrf, specter2 = load_rrf_with_specter2(self.steps)
+        graph = Graph(self.steps["graph"].directory, self.relation_names(self.config.walk.relations))
         return WalkRetriever(rrf, specter2, graph, self.config.walk)
 
-    def _relation_names(self) -> list[str]:
+    def relation_names(self, weights: dict[str, float]) -> list[str]:
         """Relations with a positive weight, checked against the ones the graph builds."""
 
         built = self.steps["graph"].params()["relations"]
-        weights = self.config.walk.relations
         unknown = [name for name in weights if name not in built]
         if unknown:
             raise ValueError(f"Unknown walk relations {unknown}; choose from {', '.join(built)}")
