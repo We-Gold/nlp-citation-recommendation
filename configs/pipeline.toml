@@ -58,6 +58,6 @@ year_end = 2025
 per_year = 20
 min_relevant = 5
 seed = 0
-methods = ["bm25", "specter2", "rrf"]
+methods = ["bm25", "specter2", "rrf", "walk"]
 metrics = ["recall@30", "precision@15", "map@30", "ndcg@30"]
 batch_size = 64

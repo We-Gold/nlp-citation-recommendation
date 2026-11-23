@@ -6,6 +6,7 @@ import pyarrow as pa
 import pyarrow.csv as pacsv
 import pyarrow.parquet as pq
 
+from citerec.config import Config
 from citerec.evaluation.cases import load_cases
 from citerec.evaluation.metrics import parse_metric
 from citerec.evaluation.runner import evaluate, summarize
@@ -15,10 +16,18 @@ log = logging.getLogger(__name__)
 
 
 class BaselineEvalStep(Step):
-    """Measure how well BM25, SPECTER2 and RRF recover each sampled paper's real citations."""
+    """Measure how well each configured method recovers each sampled paper's real citations."""
 
     name = "baseline_eval"
-    depends_on = ("eval_queries", "bm25", "specter2", "rrf")
+
+    def __init__(self, config: Config, steps: dict[str, Step]):
+        super().__init__(config, steps)
+
+        # Depend on exactly the methods being evaluated, so adding one builds it first
+        unknown = [method for method in config.evaluation.methods if method not in steps]
+        if unknown:
+            raise ValueError(f"Unknown evaluation methods {unknown}; choose from {', '.join(steps)}")
+        self.depends_on = ("eval_queries", *config.evaluation.methods)
 
     def params(self) -> dict[str, Any]:
         return {"methods": self.config.evaluation.methods, "metrics": self.config.evaluation.metrics}
