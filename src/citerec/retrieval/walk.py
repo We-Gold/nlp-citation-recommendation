@@ -28,7 +28,7 @@ class WalkRetriever(Retriever):
         self.specter2 = specter2
         self.graph = graph
         self.settings = settings
-        self.weights = np.array([settings.relations[relation.name] for relation in graph.relations])
+        self.weights = np.array([settings.relations.get(relation.name, 0.0) for relation in graph.relations])
 
         works = len(specter2.work_ids)
         mismatched = [relation.name for relation in graph.relations if relation.works != works]
@@ -50,16 +50,15 @@ class WalkRetriever(Retriever):
             seed_rows = self.specter2.rows([work_id for work_id, _score in query_seeds])
             seed_scores = np.array([score for _work_id, score in query_seeds])
 
-            visits = self._walk(seed_rows, seed_scores / seed_scores.sum(), vector, days_since_epoch(query.published), rng)
-            rankings.append(self._top(visits, depth))
+            similarity = self._similarity(vector)
+            visits = self._walk(seed_rows, seed_scores / seed_scores.sum(), similarity, days_since_epoch(query.published), rng)
+            rankings.append(self._top(visits, similarity, depth))
         return rankings
 
-    def _walk(self, seed_rows: np.ndarray, seed_probabilities: np.ndarray, vector: np.ndarray, cutoff: int, rng: np.random.Generator) -> np.ndarray:
+    def _walk(self, seed_rows: np.ndarray, seed_probabilities: np.ndarray, similarity, cutoff: int, rng: np.random.Generator) -> np.ndarray:
         """Run every walk for one query at once and return each visited row, once per visit."""
 
         settings = self.settings
-        similarity = self._similarity(vector)
-
         positions = seed_rows[rng.choice(len(seed_rows), size=settings.walks, p=seed_probabilities)]
         visited = [positions]
 
@@ -126,9 +125,12 @@ class WalkRetriever(Retriever):
                 proposals[chosen] = relation.sample(rows[chosen], rng)
         return proposals
 
-    def _top(self, visits: np.ndarray, depth: int) -> list[str]:
-        """Rank visited works by visit count, breaking ties by row."""
+    def _top(self, visits: np.ndarray, similarity, depth: int) -> list[str]:
+        """Rank visited works by visit count, boosted by similarity to the query if configured, breaking ties by row."""
 
         rows, counts = np.unique(visits, return_counts=True)
-        order = np.lexsort((rows, -counts))[:depth]
+        scores = counts.astype(np.float64)
+        if self.settings.relevance:
+            scores *= np.exp(self.settings.relevance * similarity(rows))
+        order = np.lexsort((rows, -scores))[:depth]
         return self.specter2.work_ids.take(pa.array(rows[order])).to_pylist()

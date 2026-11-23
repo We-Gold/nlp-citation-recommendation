@@ -38,6 +38,7 @@ max_steps = 40
 temperature = 0.1
 max_tries = 16
 seed = 0
+relevance = 0.0
 
 # Chance of following each relation out of a work, renormalized over the ones it has.
 # This table replaces the defaults entirely, so list every relation the walk should use.
@@ -90,3 +91,40 @@ resamples = 10000
 seed = 0
 long_tail = 0.5
 walk_seeds = [1, 2]
+
+# Walk settings to compare on the tune split; each variant overrides [walk], merging any relations
+[[walk_sweep.variants]]
+name = "restart-0.3"
+restart = 0.3
+
+[[walk_sweep.variants]]
+name = "restart-0.5"
+restart = 0.5
+
+[[walk_sweep.variants]]
+name = "no-venue"
+relations = { venue = 0.0 }
+
+[[walk_sweep.variants]]
+name = "no-topic"
+relations = { topic = 0.0 }
+
+[[walk_sweep.variants]]
+name = "no-keyword"
+relations = { keyword = 0.0 }
+
+[[walk_sweep.variants]]
+name = "no-institution"
+relations = { institution = 0.0 }
+
+[[walk_sweep.variants]]
+name = "citations-heavy"
+relations = { cites = 0.45, cited_by = 0.2, venue = 0.0 }
+
+[[walk_sweep.variants]]
+name = "temperature-0.05"
+temperature = 0.05
+
+[[walk_sweep.variants]]
+name = "relevance-5"
+relevance = 5.0

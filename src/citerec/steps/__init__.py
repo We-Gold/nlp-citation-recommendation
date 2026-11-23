@@ -14,6 +14,7 @@ from citerec.steps.rrf import RrfStep
 from citerec.steps.specter2 import Specter2Step
 from citerec.steps.verify import VerifyStep
 from citerec.steps.walk import WalkStep
+from citerec.steps.walk_sweep import WalkSweepStep
 
 log = logging.getLogger(__name__)
 
@@ -30,6 +31,7 @@ STEP_CLASSES: tuple[type[Step], ...] = (
     BaselineEvalStep,
     GraphCoverageStep,
     VerifyStep,
+    WalkSweepStep,
 )
 
 # Steps that build the searchable corpus, which a sample run can borrow from the full run
