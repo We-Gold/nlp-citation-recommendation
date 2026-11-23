@@ -15,9 +15,11 @@ SLURM_CPUS      ?= 8
 SLURM_MEM       ?= 32g
 SLURM_TIME      ?= 08:00:00
 SLURM_ACCOUNT   ?=
+SLURM_NODE      ?=
 # Expanded when a target runs, so targets can override any SLURM_* default below
 SLURM_OPTS       = -p $(SLURM_PARTITION) $(if $(SLURM_GRES),--gres=$(SLURM_GRES)) -c $(SLURM_CPUS) \
-                   --mem=$(SLURM_MEM) -t $(SLURM_TIME) $(if $(SLURM_ACCOUNT),-A $(SLURM_ACCOUNT))
+                   --mem=$(SLURM_MEM) -t $(SLURM_TIME) $(if $(SLURM_ACCOUNT),-A $(SLURM_ACCOUNT)) \
+                   $(if $(SLURM_NODE),-w $(SLURM_NODE))
 
 # Run citerec with arguments $(2), logging to $(LOG_DIR)/$(1).log
 ifeq ($(SLURM),)
@@ -35,7 +37,7 @@ define run
 endef
 endif
 
-STEPS := preprocess bm25 specter2 rrf graph walk eval_queries baseline_eval
+STEPS := preprocess bm25 specter2 rrf graph walk eval_queries baseline_eval graph_coverage
 
 # The graph, the walks and the evaluation run on CPU; the graph build holds every relation in memory at once
 graph force-graph walk force-walk walk-eval baseline_eval force-baseline_eval: SLURM_GRES =
@@ -60,7 +62,8 @@ help:
 	@echo "  make pipeline              run every unfinished step"
 	@echo "  make <step>                run one step and its dependencies: $(STEPS)"
 	@echo "  make force-<step>          rebuild one step from scratch"
-	@echo "  make sample SAMPLE=10      run everything on SAMPLE seed papers per year"
+	@echo "  make sample SAMPLE=10      evaluate SAMPLE papers per year (on the full corpus if built,"
+	@echo "                            else on a corpus of those papers and their citations)"
 	@echo "  make walk-eval             build the graph if needed, then score the walk baseline (with the others)"
 	@echo "Status targets (always local):"
 	@echo "  make status                show each step's progress"
