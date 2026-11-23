@@ -30,6 +30,28 @@ candidate_depth = 1000
 [graph]
 threads = 8
 
+[walk]
+seeds = 50
+walks = 4000
+restart = 0.15
+max_steps = 40
+temperature = 0.1
+max_tries = 16
+seed = 0
+
+# Chance of following each relation out of a work, renormalized over the ones it has.
+# This table replaces the defaults entirely, so list every relation the walk should use.
+[walk.relations]
+cites = 0.30
+cited_by = 0.15
+related = 0.15
+author = 0.15
+keyword = 0.10
+venue = 0.05
+topic = 0.05
+institution = 0.03
+funder = 0.02
+
 [evaluation]
 year_start = 2000
 year_end = 2025

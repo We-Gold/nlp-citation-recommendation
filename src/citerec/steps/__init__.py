@@ -7,6 +7,7 @@ from citerec.steps.graph import GraphStep
 from citerec.steps.preprocess import PreprocessStep
 from citerec.steps.rrf import RrfStep
 from citerec.steps.specter2 import Specter2Step
+from citerec.steps.walk import WalkStep
 
 STEP_CLASSES: tuple[type[Step], ...] = (
     PreprocessStep,
@@ -14,6 +15,7 @@ STEP_CLASSES: tuple[type[Step], ...] = (
     Specter2Step,
     RrfStep,
     GraphStep,
+    WalkStep,
     EvalQueriesStep,
     BaselineEvalStep,
 )

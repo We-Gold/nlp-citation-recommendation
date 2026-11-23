@@ -49,6 +49,32 @@ class GraphConfig:
     threads: int = 8
 
 
+# Chance of following each relation when a walk leaves a work, before renormalizing over the ones it has
+DEFAULT_RELATIONS = {
+    "cites": 0.30,
+    "cited_by": 0.15,
+    "related": 0.15,
+    "author": 0.15,
+    "keyword": 0.10,
+    "venue": 0.05,
+    "topic": 0.05,
+    "institution": 0.03,
+    "funder": 0.02,
+}
+
+
+@dataclass(frozen=True)
+class WalkConfig:
+    seeds: int = 50
+    walks: int = 4000
+    restart: float = 0.15
+    max_steps: int = 40
+    temperature: float = 0.1
+    max_tries: int = 16
+    seed: int = 0
+    relations: dict[str, float] = field(default_factory=lambda: dict(DEFAULT_RELATIONS))
+
+
 @dataclass(frozen=True)
 class EvaluationConfig:
     year_start: int = 2000
@@ -69,6 +95,7 @@ class Config:
     specter2: Specter2Config = field(default_factory=Specter2Config)
     rrf: RrfConfig = field(default_factory=RrfConfig)
     graph: GraphConfig = field(default_factory=GraphConfig)
+    walk: WalkConfig = field(default_factory=WalkConfig)
     evaluation: EvaluationConfig = field(default_factory=EvaluationConfig)
     sample: int | None = None
 
@@ -85,6 +112,7 @@ class Config:
             specter2=Specter2Config(**section(raw, "specter2")),
             rrf=RrfConfig(**section(raw, "rrf")),
             graph=GraphConfig(**section(raw, "graph")),
+            walk=WalkConfig(**section(raw, "walk")),
             evaluation=EvaluationConfig(**section(raw, "evaluation")),
             sample=sample,
         )
