@@ -15,7 +15,8 @@ SLURM_CPUS      ?= 8
 SLURM_MEM       ?= 32g
 SLURM_TIME      ?= 08:00:00
 SLURM_ACCOUNT   ?=
-SLURM_OPTS      := -p $(SLURM_PARTITION) --gres=$(SLURM_GRES) -c $(SLURM_CPUS) \
+# Expanded when a target runs, so targets can override any SLURM_* default below
+SLURM_OPTS       = -p $(SLURM_PARTITION) $(if $(SLURM_GRES),--gres=$(SLURM_GRES)) -c $(SLURM_CPUS) \
                    --mem=$(SLURM_MEM) -t $(SLURM_TIME) $(if $(SLURM_ACCOUNT),-A $(SLURM_ACCOUNT))
 
 # Run citerec with arguments $(2), logging to $(LOG_DIR)/$(1).log
@@ -34,7 +35,11 @@ define run
 endef
 endif
 
-STEPS := preprocess bm25 specter2 rrf eval_queries baseline_eval
+STEPS := preprocess bm25 specter2 rrf graph walk eval_queries baseline_eval
+
+# The graph, the walks and the evaluation run on CPU; the graph build holds every relation in memory at once
+graph force-graph walk force-walk walk-eval baseline_eval force-baseline_eval: SLURM_GRES =
+graph force-graph walk-eval baseline_eval force-baseline_eval: SLURM_MEM = 64g
 
 # Processed OpenAlex tables, shared as a flat zip of parquet files on Google Drive
 DATA_DIR := data/processed
@@ -43,7 +48,7 @@ DATA_URL := https://drive.google.com/file/d/1g4CXINUHVILFuerB-5ZpTHsMXAU5rUzP/vi
 SETUP_STEPS := preprocess bm25 specter2
 
 .DEFAULT_GOAL := help
-.PHONY: help info uv data turing-setup pipeline $(STEPS) status sample sample-status
+.PHONY: help info uv data turing-setup pipeline $(STEPS) walk-eval status sample sample-status
 
 help:
 	@echo "Setup:"
@@ -56,6 +61,7 @@ help:
 	@echo "  make <step>                run one step and its dependencies: $(STEPS)"
 	@echo "  make force-<step>          rebuild one step from scratch"
 	@echo "  make sample SAMPLE=10      run everything on SAMPLE seed papers per year"
+	@echo "  make walk-eval             build the graph if needed, then score the walk baseline (with the others)"
 	@echo "Status targets (always local):"
 	@echo "  make status                show each step's progress"
 	@echo "  make sample-status         same, for the sample run"
@@ -102,6 +108,10 @@ $(STEPS):
 
 force-%:
 	$(call run,force-$*,run $* --force $*)
+
+# The walk runs at search time, so scoring it means running the evaluation, which builds graph and walk first
+walk-eval:
+	$(call run,walk-eval,run graph walk baseline_eval)
 
 sample:
 	$(call run,sample-$(SAMPLE),--sample $(SAMPLE) run)
