@@ -40,10 +40,11 @@ define run
 endef
 endif
 
-STEPS := preprocess bm25 specter2 rrf graph walk most_cited seed_refs eval_queries baseline_eval graph_coverage verify walk_sweep
+STEPS := preprocess bm25 specter2 rrf graph walk most_cited seed_refs eval_queries baseline_eval graph_coverage verify walk_sweep \
+         seed_refs_sweep
 
 # Everything from the graph on runs on CPU; the graph build and the evaluations hold the graph and embeddings in memory
-CPU_STEPS := graph walk most_cited seed_refs baseline_eval graph_coverage verify walk_sweep
+CPU_STEPS := graph walk most_cited seed_refs baseline_eval graph_coverage verify walk_sweep seed_refs_sweep
 $(CPU_STEPS) $(addprefix force-,$(CPU_STEPS)) walk-eval: SLURM_GRES =
 $(CPU_STEPS) $(addprefix force-,$(CPU_STEPS)) walk-eval: SLURM_MEM = 64g
 
@@ -71,6 +72,7 @@ help:
 	@echo "  make walk-eval             build the graph if needed, then score the walk baseline (with the others)"
 	@echo "  make verify                significance, popularity, long-tail and leakage checks on baseline_eval"
 	@echo "  make walk_sweep SPLIT=tune compare the [walk_sweep] variants on the tune queries"
+	@echo "  make seed_refs_sweep SPLIT=tune   same for the [seed_refs_sweep] variants"
 	@echo "  SPLIT=tune|train           run any evaluation target on another query set (default: test)"
 	@echo "Status targets (always local):"
 	@echo "  make status                show each step's progress"

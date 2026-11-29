@@ -55,6 +55,10 @@ funder = 0.02
 
 [seed_refs]
 seeds = 50
+self_vote = 1.0
+normalize = 0.0
+references_of_references = 0.0
+cocitation = 0.0
 
 [evaluation]
 year_start = 2000
@@ -128,3 +132,49 @@ temperature = 0.05
 [[walk_sweep.variants]]
 name = "relevance-5"
 relevance = 5.0
+
+# seed_refs settings to compare on the tune split; each variant overrides [seed_refs]
+[[seed_refs_sweep.variants]]
+name = "seeds-20"
+seeds = 20
+
+[[seed_refs_sweep.variants]]
+name = "seeds-100"
+seeds = 100
+
+[[seed_refs_sweep.variants]]
+name = "seeds-200"
+seeds = 200
+
+[[seed_refs_sweep.variants]]
+name = "no-self-vote"
+self_vote = 0.0
+
+[[seed_refs_sweep.variants]]
+name = "normalize-0.5"
+normalize = 0.5
+
+[[seed_refs_sweep.variants]]
+name = "normalize-1"
+normalize = 1.0
+
+[[seed_refs_sweep.variants]]
+name = "refs-of-refs-0.1"
+references_of_references = 0.1
+
+[[seed_refs_sweep.variants]]
+name = "refs-of-refs-0.3"
+references_of_references = 0.3
+
+[[seed_refs_sweep.variants]]
+name = "cocitation-0.3"
+cocitation = 0.3
+
+[[seed_refs_sweep.variants]]
+name = "cocitation-1"
+cocitation = 1.0
+
+[[seed_refs_sweep.variants]]
+name = "seeds-100-cocitation-0.3"
+seeds = 100
+cocitation = 0.3
