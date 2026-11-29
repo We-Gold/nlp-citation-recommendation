@@ -160,6 +160,16 @@ class LoadedRelation:
 
         return self.offsets[rows + 1] - self.offsets[rows]
 
+    def neighbors(self, rows: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
+        """List every target of the given rows, with the position in `rows` each one came from."""
+
+        starts = self.offsets[rows]
+        counts = self.offsets[rows + 1] - starts
+
+        # Offset each row's slice so one arange covers all of them
+        positions = np.repeat(starts - (np.cumsum(counts) - counts), counts) + np.arange(counts.sum())
+        return self.targets[positions].astype(np.int64), np.repeat(np.arange(len(rows)), counts)
+
     def sample(self, rows: np.ndarray, rng: np.random.Generator) -> np.ndarray:
         """Pick one neighboring work for each row, uniformly, going through an entity if needed.
 

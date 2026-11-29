@@ -80,6 +80,13 @@ class WalkConfig:
 @dataclass(frozen=True)
 class SeedRefsConfig:
     seeds: int = 50
+    # Weight of a seed's vote for itself, relative to its votes for the works it cites
+    self_vote: float = 1.0
+    # Divide a work's vote among its references by (reference count) ** normalize: 0 = no split, 1 = even split
+    normalize: float = 0.0
+    # Weights of second-hop votes: works the seeds' references cite, and works cited alongside a seed
+    references_of_references: float = 0.0
+    cocitation: float = 0.0
 
 
 @dataclass(frozen=True)
@@ -96,8 +103,8 @@ class VerifyConfig:
 
 
 @dataclass(frozen=True)
-class WalkSweepConfig:
-    # Each variant overrides [walk] settings; its relations are merged into the base weights
+class SweepConfig:
+    # Each variant names itself and overrides the method's settings; table settings such as relations are merged
     variants: tuple[dict[str, Any], ...] = ()
 
 
@@ -149,7 +156,8 @@ class Config:
     evaluation: EvaluationConfig = field(default_factory=EvaluationConfig)
     graph_coverage: GraphCoverageConfig = field(default_factory=GraphCoverageConfig)
     verify: VerifyConfig = field(default_factory=VerifyConfig)
-    walk_sweep: WalkSweepConfig = field(default_factory=WalkSweepConfig)
+    walk_sweep: SweepConfig = field(default_factory=SweepConfig)
+    seed_refs_sweep: SweepConfig = field(default_factory=SweepConfig)
     sample: int | None = None
     split: str = "test"
 
@@ -171,7 +179,8 @@ class Config:
             evaluation=EvaluationConfig(**section(raw, "evaluation")),
             graph_coverage=GraphCoverageConfig(**section(raw, "graph_coverage")),
             verify=VerifyConfig(**section(raw, "verify")),
-            walk_sweep=WalkSweepConfig(**section(raw, "walk_sweep")),
+            walk_sweep=SweepConfig(**section(raw, "walk_sweep")),
+            seed_refs_sweep=SweepConfig(**section(raw, "seed_refs_sweep")),
             sample=sample,
             split=split,
         )

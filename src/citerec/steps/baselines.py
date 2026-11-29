@@ -1,3 +1,4 @@
+from dataclasses import asdict
 from typing import Any
 
 import pyarrow.parquet as pq
@@ -36,7 +37,7 @@ class SeedRefsStep(RetrieverStep):
     depends_on = ("graph", "rrf", "specter2")
 
     def params(self) -> dict[str, Any]:
-        return {"seeds": self.config.seed_refs.seeds}
+        return asdict(self.config.seed_refs)
 
     def run(self) -> dict[str, Any]:
         # Nothing to build since votes are counted at search time
@@ -44,5 +45,6 @@ class SeedRefsStep(RetrieverStep):
 
     def retriever(self) -> SeedRefsRetriever:
         rrf, specter2 = load_rrf_with_specter2(self.steps)
-        cites = LoadedRelation(self.steps["graph"].directory, "cites")
-        return SeedRefsRetriever(rrf, specter2, cites, self.config.seed_refs.seeds)
+        directory = self.steps["graph"].directory
+        cites, cited_by = LoadedRelation(directory, "cites"), LoadedRelation(directory, "cited_by")
+        return SeedRefsRetriever(rrf, specter2, cites, cited_by, self.config.seed_refs)
