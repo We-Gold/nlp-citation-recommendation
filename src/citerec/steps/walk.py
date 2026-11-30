@@ -18,20 +18,11 @@ class WalkStep(RetrieverStep):
 
     def run(self) -> dict[str, Any]:
         # Nothing to build since walks happen at search time, but catch unknown relations early
-        return {"relations": len(self.relation_names(self.config.walk.relations))}
+        return {"relations": len(self.steps["graph"].relation_names(self.config.walk.relations))}
 
     def retriever(self) -> WalkRetriever:
         rrf, specter2 = load_rrf_with_specter2(self.steps)
-        graph = Graph(self.steps["graph"].directory, self.relation_names(self.config.walk.relations))
+        graph_step = self.steps["graph"]
+        graph = Graph(graph_step.directory, graph_step.relation_names(self.config.walk.relations))
         return WalkRetriever(rrf, specter2, graph, self.config.walk)
 
-    def relation_names(self, weights: dict[str, float]) -> list[str]:
-        """Relations with a positive weight, checked against the ones the graph builds."""
-
-        built = self.steps["graph"].params()["relations"]
-        unknown = [name for name in weights if name not in built]
-        if unknown:
-            raise ValueError(f"Unknown walk relations {unknown}; choose from {', '.join(built)}")
-        if any(weight < 0 for weight in weights.values()) or not any(weight > 0 for weight in weights.values()):
-            raise ValueError("Walk relation weights must be non-negative, with at least one positive")
-        return [name for name in built if weights.get(name, 0) > 0]

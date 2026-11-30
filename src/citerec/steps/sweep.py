@@ -101,9 +101,9 @@ class WalkSweepStep(SweepStep):
 
     def build(self, seeds: RrfRetriever, specter2: Specter2Retriever, variants: dict[str, Any]) -> dict[str, Retriever]:
         # Load every relation any variant uses, once
-        walk_step = self.steps["walk"]
-        names = sorted({name for variant in variants.values() for name in walk_step.relation_names(variant.relations)})
-        graph = Graph(self.steps["graph"].directory, names)
+        graph_step = self.steps["graph"]
+        names = sorted({name for variant in variants.values() for name in graph_step.relation_names(variant.relations)})
+        graph = Graph(graph_step.directory, names)
         return {name: WalkRetriever(seeds, specter2, graph, variant) for name, variant in variants.items()}
 
 

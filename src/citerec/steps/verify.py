@@ -147,9 +147,9 @@ class VerifyStep(Step):
         metrics = [parse_metric(name) for name in evaluation.metrics]
         cases = load_cases(self.steps["eval_queries"].queries_path)
 
-        walk_step = self.steps["walk"]
+        graph_step = self.steps["graph"]
         rrf, specter2 = load_rrf_with_specter2(self.steps)
-        graph = Graph(self.steps["graph"].directory, walk_step.relation_names(self.config.walk.relations))
+        graph = Graph(graph_step.directory, graph_step.relation_names(self.config.walk.relations))
 
         # Start from the scores baseline_eval already has for the configured seed
         runs = [{"seed": self.config.walk.seed, **mean_scores([row for row in results if row["method"] == "walk"], metrics)}]

@@ -3,7 +3,9 @@ from pathlib import Path
 
 import duckdb
 import numpy as np
+import pyarrow.parquet as pq
 
+from citerec.retrieval.base import publication_days
 from citerec.utils import read_parquet, write_atomically
 
 
@@ -54,7 +56,11 @@ def relations(tables: Path, cleaned: Path) -> tuple[Relation, ...]:
 
 
 def build_graph(works_path: Path, relation_list: tuple[Relation, ...], directory: Path, threads: int) -> dict[str, int]:
-    """Write each relation as CSR arrays over work rows, returning edge and entity counts."""
+    """Write each relation as CSR arrays over work rows, returning edge and entity counts.
+
+    Every list of linked works is ordered oldest first, so the works a query may see (those
+    published before it) are a prefix of each list.
+    """
 
     connection = duckdb.connect()
     connection.execute(f"SET threads = {threads}")
@@ -66,17 +72,20 @@ def build_graph(works_path: Path, relation_list: tuple[Relation, ...], directory
         FROM read_parquet('{works_path.as_posix()}', file_row_number = true)
     """)
     works = connection.execute("SELECT count(*) FROM work_rows").fetchall()[0][0]
+    published = publication_days(pq.read_table(works_path, columns=["publication_date"]).column(0))
 
     counts = {"works": works}
     for relation in relation_list:
-        counts.update(_build_relation(connection, relation, works, directory))
+        counts.update(_build_relation(connection, relation, published, directory))
 
     connection.close()
     return counts
 
 
-def _build_relation(connection: duckdb.DuckDBPyConnection, relation: Relation, works: int, directory: Path) -> dict[str, int]:
+def _build_relation(connection: duckdb.DuckDBPyConnection, relation: Relation, published: np.ndarray, directory: Path) -> dict[str, int]:
     """Write one relation's arrays, dropping missing targets, duplicates and links to unknown works."""
+
+    works = len(published)
 
     # Keep each link once, only from works in the graph, and never to a null ID
     connection.execute(f"""
@@ -94,7 +103,8 @@ def _build_relation(connection: duckdb.DuckDBPyConnection, relation: Relation, w
             FROM links JOIN work_rows target_rows ON target_rows.work_id = links.target
             ORDER BY 1, 2
         """).fetchnumpy()
-        save_csr(directory, relation.name, "forward", edges["source"], edges["target"], works)
+        sources, targets = by_date(edges["source"], edges["target"], published)
+        save_csr(directory, relation.name, "forward", sources, targets, works)
         return {f"{relation.name}_edges": len(edges["source"])}
 
     # Number the entities densely so they can index arrays
@@ -109,9 +119,17 @@ def _build_relation(connection: duckdb.DuckDBPyConnection, relation: Relation, w
     forward = connection.execute("SELECT source, entity FROM entity_links ORDER BY 1, 2").fetchnumpy()
     save_csr(directory, relation.name, "forward", forward["source"], forward["entity"], works)
     backward = connection.execute("SELECT entity, source FROM entity_links ORDER BY 1, 2").fetchnumpy()
-    save_csr(directory, relation.name, "backward", backward["entity"], backward["source"], entities)
+    entity_rows, sources = by_date(backward["entity"], backward["source"], published)
+    save_csr(directory, relation.name, "backward", entity_rows, sources, entities)
 
     return {f"{relation.name}_edges": len(forward["source"]), f"{relation.name}_entities": entities}
+
+
+def by_date(sources: np.ndarray, targets: np.ndarray, published: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
+    """Reorder links sorted by source so each source's target works run oldest first."""
+
+    order = np.lexsort((published[targets], sources))
+    return sources[order], targets[order]
 
 
 def save_csr(directory: Path, name: str, direction: str, sources: np.ndarray, targets: np.ndarray, rows: int) -> None:
