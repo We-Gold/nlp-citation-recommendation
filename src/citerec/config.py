@@ -90,6 +90,22 @@ class SeedRefsConfig:
 
 
 @dataclass(frozen=True)
+class PprConfig:
+    seeds: int = 50
+    # Chance a walk stops at each work it reaches
+    alpha: float = 0.2
+    # Push a node's leftover mass while it's above r_max times its link count; smaller pushes further
+    r_max: float = 1e-6
+    # Random walks that estimate where the leftover mass ends up; 0 ranks by pushed mass alone
+    walks: int = 10_000
+    max_steps: int = 40
+    seed: int = 0
+    # "auto" uses CUDA when there is a GPU, else the CPU
+    device: str = "auto"
+    relations: dict[str, float] = field(default_factory=lambda: dict(DEFAULT_RELATIONS))
+
+
+@dataclass(frozen=True)
 class VerifyConfig:
     reference: str = "rrf"
     # Recommendations per paper that the popularity and long-tail checks look at
@@ -153,11 +169,13 @@ class Config:
     graph: GraphConfig = field(default_factory=GraphConfig)
     walk: WalkConfig = field(default_factory=WalkConfig)
     seed_refs: SeedRefsConfig = field(default_factory=SeedRefsConfig)
+    ppr: PprConfig = field(default_factory=PprConfig)
     evaluation: EvaluationConfig = field(default_factory=EvaluationConfig)
     graph_coverage: GraphCoverageConfig = field(default_factory=GraphCoverageConfig)
     verify: VerifyConfig = field(default_factory=VerifyConfig)
     walk_sweep: SweepConfig = field(default_factory=SweepConfig)
     seed_refs_sweep: SweepConfig = field(default_factory=SweepConfig)
+    ppr_sweep: SweepConfig = field(default_factory=SweepConfig)
     sample: int | None = None
     split: str = "test"
 
@@ -176,11 +194,13 @@ class Config:
             graph=GraphConfig(**section(raw, "graph")),
             walk=WalkConfig(**section(raw, "walk")),
             seed_refs=SeedRefsConfig(**section(raw, "seed_refs")),
+            ppr=PprConfig(**section(raw, "ppr")),
             evaluation=EvaluationConfig(**section(raw, "evaluation")),
             graph_coverage=GraphCoverageConfig(**section(raw, "graph_coverage")),
             verify=VerifyConfig(**section(raw, "verify")),
             walk_sweep=SweepConfig(**section(raw, "walk_sweep")),
             seed_refs_sweep=SweepConfig(**section(raw, "seed_refs_sweep")),
+            ppr_sweep=SweepConfig(**section(raw, "ppr_sweep")),
             sample=sample,
             split=split,
         )

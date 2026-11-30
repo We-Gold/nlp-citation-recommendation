@@ -126,6 +126,30 @@ class SeedRefsSweepStep(SweepStep):
         return {name: SeedRefsRetriever(seeds, specter2, cites, cited_by, variant) for name, variant in variants.items()}
 
 
+class PprSweepStep(SweepStep):
+    """Compare PageRank settings: push alone or with walks, the stop chance, the push depth and the relations."""
+
+    name = "ppr_sweep"
+    depends_on = ("eval_queries", "graph", "rrf", "specter2", "ppr")
+    method = "ppr"
+
+    def base(self) -> Any:
+        return self.config.ppr
+
+    def sweep(self) -> SweepConfig:
+        return self.config.ppr_sweep
+
+    def build(self, seeds: RrfRetriever, specter2: Specter2Retriever, variants: dict[str, Any]) -> dict[str, Retriever]:
+        # Import torch lazily so status checks stay fast
+        from citerec.retrieval.ppr import PprGraph, PprRetriever
+
+        # Put every relation any variant uses on the device once
+        graph_step = self.steps["graph"]
+        names = sorted({name for variant in variants.values() for name in graph_step.relation_names(variant.relations)})
+        graph = PprGraph(Graph(graph_step.directory, names), specter2.published, self.base().device)
+        return {name: PprRetriever(seeds, specter2, graph, variant) for name, variant in variants.items()}
+
+
 class CachedSeeds(RrfRetriever):
     """RRF results fetched once per query at the deepest depth any variant needs, then reused."""
 

@@ -40,13 +40,16 @@ define run
 endef
 endif
 
-STEPS := preprocess bm25 specter2 rrf graph walk most_cited seed_refs eval_queries baseline_eval graph_coverage verify walk_sweep \
-         seed_refs_sweep
+STEPS := preprocess bm25 specter2 rrf graph walk most_cited seed_refs ppr eval_queries baseline_eval graph_coverage verify \
+         walk_sweep seed_refs_sweep ppr_sweep
 
-# Everything from the graph on runs on CPU; the graph build and the evaluations hold the graph and embeddings in memory
-CPU_STEPS := graph walk most_cited seed_refs baseline_eval graph_coverage verify walk_sweep seed_refs_sweep
-$(CPU_STEPS) $(addprefix force-,$(CPU_STEPS)) walk-eval: SLURM_GRES =
-$(CPU_STEPS) $(addprefix force-,$(CPU_STEPS)) walk-eval: SLURM_MEM = 64g
+# The graph steps hold the graph and embeddings in memory. PageRank runs on the GPU, and so do the
+# evaluations that score it; the rest of the graph steps only need CPUs
+CPU_STEPS := graph walk most_cited seed_refs graph_coverage walk_sweep seed_refs_sweep
+GPU_GRAPH_STEPS := ppr ppr_sweep baseline_eval verify
+GRAPH_STEPS := $(CPU_STEPS) $(GPU_GRAPH_STEPS)
+$(CPU_STEPS) $(addprefix force-,$(CPU_STEPS)): SLURM_GRES =
+$(GRAPH_STEPS) $(addprefix force-,$(GRAPH_STEPS)) walk-eval: SLURM_MEM = 64g
 
 # Processed OpenAlex tables, shared as a flat zip of parquet files on Google Drive
 DATA_DIR := data/processed
@@ -73,6 +76,7 @@ help:
 	@echo "  make verify                significance, popularity, long-tail and leakage checks on baseline_eval"
 	@echo "  make walk_sweep SPLIT=tune compare the [walk_sweep] variants on the tune queries"
 	@echo "  make seed_refs_sweep SPLIT=tune   same for the [seed_refs_sweep] variants"
+	@echo "  make ppr_sweep SPLIT=tune  same for the [ppr_sweep] variants (on a GPU)"
 	@echo "  SPLIT=tune|train           run any evaluation target on another query set (default: test)"
 	@echo "Status targets (always local):"
 	@echo "  make status                show each step's progress"

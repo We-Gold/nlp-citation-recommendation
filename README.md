@@ -26,6 +26,16 @@ Builds the heterogeneous graph (works linked by citations, related works, author
 | `bm25`, `specter2`, `rrf` | Keyword search, embedding search, and their fusion | `[bm25]`, `[specter2]`, `[rrf]` |
 | `seed_refs` | Each RRF seed votes for itself and the works it cites | `[seed_refs]` |
 | `walk` | Cosine-similarity-weighted random walks from the RRF seeds | `[walk]`, `[walk.relations]` |
+| `ppr` | Approximate personalized PageRank from the RRF seeds over the whole heterogeneous graph (see below) | `[ppr]`, `[ppr.relations]` |
+
+## Personalized PageRank
+
+```bash
+make graph SLURM=1                          # once, on CPU: the graph now stores links oldest first
+make ppr_sweep SPLIT=tune SLURM=1           # compare the [[ppr_sweep.variants]] on a GPU
+```
+
+`ppr` ranks works by personalized PageRank, starting from the top `seeds` RRF results weighted by their RRF scores. From a work, a walk stops with probability `alpha`, or else follows a relation chosen by its weight in `[ppr.relations]` to a uniformly chosen linked work. Following the FORA algorithm, forward push first spreads the mass exactly until each node's leftover is below `r_max` times its link count; then about `walks` random walks estimate where the leftover ends up (`walks = 0` ranks by the pushed mass alone). Only works published before the query are reachable: every list of linked works is stored oldest first, so the visible ones are found by binary search. It runs in PyTorch on the GPU when there is one (`device = "auto"`), so `ppr`, `ppr_sweep`, `baseline_eval` and `verify` request a GPU on Slurm. See [plan.md](plan.md) for the phases still to come.
 
 ## Query sets
 
@@ -40,6 +50,7 @@ Each sweep scores a method's current settings (`base`) and every variant listed 
 ```bash
 make seed_refs_sweep SPLIT=tune SLURM=1    # [[seed_refs_sweep.variants]]
 make walk_sweep SPLIT=tune SLURM=1         # [[walk_sweep.variants]]
+make ppr_sweep SPLIT=tune SLURM=1          # [[ppr_sweep.variants]], on a GPU
 ```
 
 Add `SLURM_PARTITION=academic` (or whichever partition you use) to any Slurm command. RRF seeds are fetched once per sweep, so each extra variant only costs the method itself: usually a few minutes for `seed_refs` (longer with `cocitation`), about 9 minutes for `walk`.
@@ -59,7 +70,7 @@ Add `SLURM_PARTITION=academic` (or whichever partition you use) to any Slurm com
    ```
 
    Changing the list reruns the whole sweep.
-3. **Adopt the winner.** Copy its settings into `[seed_refs]` or `[walk]`. The method's step then shows as stale and reruns when you next evaluate.
+3. **Adopt the winner.** Copy its settings into `[seed_refs]`, `[walk]` or `[ppr]`. The method's step then shows as stale and reruns when you next evaluate.
 4. **Report on test.**
 
    ```bash

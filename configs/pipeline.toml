@@ -60,6 +60,28 @@ normalize = 0.0
 references_of_references = 0.0
 cocitation = 0.0
 
+[ppr]
+seeds = 50
+alpha = 0.2
+r_max = 1e-6
+walks = 10000
+max_steps = 40
+seed = 0
+device = "auto"
+
+# Chance of following each relation out of a work, renormalized over the ones it has visible links through.
+# This table replaces the defaults entirely, so list every relation PageRank should use.
+[ppr.relations]
+cites = 0.30
+cited_by = 0.15
+related = 0.15
+author = 0.15
+keyword = 0.10
+venue = 0.05
+topic = 0.05
+institution = 0.03
+funder = 0.02
+
 [evaluation]
 year_start = 2000
 year_end = 2025
@@ -67,7 +89,7 @@ year_end = 2025
 splits = { test = 20, tune = 20, train = 100 }
 min_relevant = 5
 seed = 0
-methods = ["most_cited", "bm25", "specter2", "rrf", "seed_refs", "walk"]
+methods = ["most_cited", "bm25", "specter2", "rrf", "seed_refs", "walk", "ppr"]
 metrics = ["recall@30", "precision@15", "map@30", "ndcg@30", "recall@100", "recall@500"]
 batch_size = 64
 
@@ -178,3 +200,68 @@ cocitation = 1.0
 name = "seeds-100-cocitation-0.3"
 seeds = 100
 cocitation = 0.3
+
+# PageRank settings to compare on the tune split; each variant overrides [ppr], merging any relations
+[[ppr_sweep.variants]]
+name = "push-only"
+walks = 0
+
+[[ppr_sweep.variants]]
+name = "alpha-0.1"
+alpha = 0.1
+
+[[ppr_sweep.variants]]
+name = "alpha-0.35"
+alpha = 0.35
+
+[[ppr_sweep.variants]]
+name = "alpha-0.5"
+alpha = 0.5
+
+[[ppr_sweep.variants]]
+name = "r-max-1e-5"
+r_max = 1e-5
+
+[[ppr_sweep.variants]]
+name = "r-max-1e-7"
+r_max = 1e-7
+
+[[ppr_sweep.variants]]
+name = "walks-50000"
+walks = 50000
+
+[[ppr_sweep.variants]]
+name = "citations-only"
+relations = { related = 0.0, author = 0.0, keyword = 0.0, venue = 0.0, topic = 0.0, institution = 0.0, funder = 0.0 }
+
+[[ppr_sweep.variants]]
+name = "citations-heavy"
+relations = { cites = 0.45, cited_by = 0.2, venue = 0.0 }
+
+[[ppr_sweep.variants]]
+name = "no-related"
+relations = { related = 0.0 }
+
+[[ppr_sweep.variants]]
+name = "no-author"
+relations = { author = 0.0 }
+
+[[ppr_sweep.variants]]
+name = "no-keyword"
+relations = { keyword = 0.0 }
+
+[[ppr_sweep.variants]]
+name = "no-venue"
+relations = { venue = 0.0 }
+
+[[ppr_sweep.variants]]
+name = "no-topic"
+relations = { topic = 0.0 }
+
+[[ppr_sweep.variants]]
+name = "no-institution"
+relations = { institution = 0.0 }
+
+[[ppr_sweep.variants]]
+name = "no-funder"
+relations = { funder = 0.0 }

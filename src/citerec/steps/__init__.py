@@ -9,10 +9,11 @@ from citerec.steps.bm25 import Bm25Step
 from citerec.steps.eval_queries import EvalQueriesStep
 from citerec.steps.graph import GraphStep
 from citerec.steps.graph_coverage import GraphCoverageStep
+from citerec.steps.ppr import PprStep
 from citerec.steps.preprocess import PreprocessStep
 from citerec.steps.rrf import RrfStep
 from citerec.steps.specter2 import Specter2Step
-from citerec.steps.sweep import SeedRefsSweepStep, WalkSweepStep
+from citerec.steps.sweep import PprSweepStep, SeedRefsSweepStep, WalkSweepStep
 from citerec.steps.verify import VerifyStep
 from citerec.steps.walk import WalkStep
 
@@ -27,12 +28,14 @@ STEP_CLASSES: tuple[type[Step], ...] = (
     WalkStep,
     MostCitedStep,
     SeedRefsStep,
+    PprStep,
     EvalQueriesStep,
     BaselineEvalStep,
     GraphCoverageStep,
     VerifyStep,
     WalkSweepStep,
     SeedRefsSweepStep,
+    PprSweepStep,
 )
 
 # Steps that build the searchable corpus, which a sample run can borrow from the full run
