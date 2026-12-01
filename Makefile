@@ -58,7 +58,7 @@ DATA_URL := https://drive.google.com/file/d/1g4CXINUHVILFuerB-5ZpTHsMXAU5rUzP/vi
 SETUP_STEPS := preprocess bm25 specter2
 
 .DEFAULT_GOAL := help
-.PHONY: help info uv data turing-setup pipeline $(STEPS) walk-eval status sample sample-status
+.PHONY: help info uv data turing-setup pipeline $(STEPS) walk-eval status score sample sample-status
 
 help:
 	@echo "Setup:"
@@ -81,6 +81,7 @@ help:
 	@echo "  SPLIT=tune|train           run any evaluation target on another query set (default: test)"
 	@echo "Status targets (always local):"
 	@echo "  make status                show each step's progress"
+	@echo "  make score METRICS=...     score the saved test rankings at other cutoffs (no rerun)"
 	@echo "  make sample-status         same, for the sample run"
 
 uv:
@@ -135,6 +136,11 @@ sample:
 
 status:
 	@$(CITEREC) status
+
+# Score the saved test rankings at other cutoffs, e.g. make score METRICS="map@10 ndcg@10"
+METRICS ?= map@5 map@10 map@50 map@100 trec_map@5 trec_map@10 trec_map@50 trec_map@100 trec_map@500 ndcg@5 ndcg@10 ndcg@50 ndcg@100 ndcg@500
+score:
+	@$(CITEREC) score $(METRICS)
 
 sample-status:
 	@$(CITEREC) --sample $(SAMPLE) status
