@@ -66,20 +66,20 @@ alpha = 0.2
 r_max = 1e-6
 walks = 10000
 max_steps = 40
-seed_degree = 0.0
-seed_mass = 1.0
+seed_degree = 1.0
+seed_mass = 0.0
 seed = 0
 device = "auto"
 
 # Chance of following each relation out of a work, renormalized over the ones it has visible links through.
 # This table replaces the defaults entirely, so list every relation PageRank should use.
 [ppr.relations]
-cites = 0.30
-cited_by = 0.15
+cites = 0.45
+cited_by = 0.20
 related = 0.15
-author = 0.15
+author = 0.0
 keyword = 0.10
-venue = 0.05
+venue = 0.0
 topic = 0.05
 institution = 0.03
 funder = 0.02
@@ -204,64 +204,32 @@ seeds = 100
 cocitation = 0.3
 
 # PageRank settings to compare on the tune split; each variant overrides [ppr], merging any relations.
-# Round 2: plain PageRank's top 30 is mostly the seeds, so try leaving out their own mass and offsetting the split over references
+# Round 3: [ppr] holds round 2's best; seeds now score seed_mass × alpha × RRF share for themselves
 [[ppr_sweep.variants]]
-name = "seed-mass-0"
-seed_mass = 0.0
+name = "self-0.02"
+seed_mass = 0.02
 
 [[ppr_sweep.variants]]
-name = "seed-mass-0.5"
-seed_mass = 0.5
+name = "self-0.05"
+seed_mass = 0.05
 
 [[ppr_sweep.variants]]
-name = "seed-degree-0.5"
+name = "self-0.1"
+seed_mass = 0.1
+
+[[ppr_sweep.variants]]
+name = "self-0.25"
+seed_mass = 0.25
+
+[[ppr_sweep.variants]]
+name = "degree-0.5"
 seed_degree = 0.5
 
 [[ppr_sweep.variants]]
-name = "seed-degree-1"
-seed_degree = 1.0
+name = "degree-0.75"
+seed_degree = 0.75
 
 [[ppr_sweep.variants]]
-name = "mass-0-degree-0.5"
-seed_mass = 0.0
+name = "self-0.05-degree-0.5"
+seed_mass = 0.05
 seed_degree = 0.5
-
-[[ppr_sweep.variants]]
-name = "mass-0-degree-1"
-seed_mass = 0.0
-seed_degree = 1.0
-
-[[ppr_sweep.variants]]
-name = "mass-0.5-degree-1"
-seed_mass = 0.5
-seed_degree = 1.0
-
-[[ppr_sweep.variants]]
-name = "mass-0-degree-1-alpha-0.1"
-seed_mass = 0.0
-seed_degree = 1.0
-alpha = 0.1
-
-[[ppr_sweep.variants]]
-name = "mass-0-degree-1-alpha-0.35"
-seed_mass = 0.0
-seed_degree = 1.0
-alpha = 0.35
-
-[[ppr_sweep.variants]]
-name = "mass-0-degree-1-no-author"
-seed_mass = 0.0
-seed_degree = 1.0
-relations = { author = 0.0 }
-
-[[ppr_sweep.variants]]
-name = "mass-0-degree-1-citations-heavy-no-author"
-seed_mass = 0.0
-seed_degree = 1.0
-relations = { cites = 0.45, cited_by = 0.2, venue = 0.0, author = 0.0 }
-
-[[ppr_sweep.variants]]
-name = "mass-0-degree-1-citations-only"
-seed_mass = 0.0
-seed_degree = 1.0
-relations = { related = 0.0, author = 0.0, keyword = 0.0, venue = 0.0, topic = 0.0, institution = 0.0, funder = 0.0 }

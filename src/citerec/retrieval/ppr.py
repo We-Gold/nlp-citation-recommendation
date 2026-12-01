@@ -87,8 +87,9 @@ class PprRetriever(Retriever):
     an author, venue and so on for entity relations). Walks at a work with nothing to follow are
     dropped. Forward push spreads the mass exactly until every node's residual is below r_max
     times its link count, then random walks from the residuals estimate where the rest ends up.
-    Works are ranked by their estimated PageRank, optionally leaving out the mass the seeds keep
-    by stopping where they start.
+    Works are ranked by their estimated PageRank, except that each seed's own score is
+    seed_mass × alpha × its RRF share in place of the mass it keeps by stopping where it starts,
+    so weighting seeds by reference count doesn't also inflate their own scores.
 
     Only works published before the query are ever reached, which also keeps out the query itself.
     """
@@ -129,29 +130,31 @@ class PprRetriever(Retriever):
 
             rows = self.specter2.rows([work_id for work_id, _score in query_seeds])
             scores = np.array([score for _work_id, score in query_seeds])
-            pagerank = self._pagerank(rows, self._personalization(rows, scores), days_since_epoch(query.published), generator)
+            pagerank = self._pagerank(rows, scores / scores.sum(), days_since_epoch(query.published), generator)
             rankings.append(self._top(pagerank, depth))
         return rankings
 
-    def _personalization(self, rows: np.ndarray, scores: np.ndarray) -> np.ndarray:
+    def _personalization(self, rows: np.ndarray, shares: np.ndarray) -> np.ndarray:
         """Each seed's share of the starting mass: its RRF score times its reference count to the seed_degree power.
 
         A work's mass is split evenly over its references, so a seed with many references would
         otherwise give each one less; seed_degree = 1 undoes that split for the first hop.
         """
 
-        if self.settings.seed_degree:
-            references = self.graph.relations["cites"].forward.degrees[torch.from_numpy(rows).to(self.graph.device)]
-            scores = scores * np.maximum(references.cpu().numpy(), 1) ** self.settings.seed_degree
-        return scores / scores.sum()
+        if not self.settings.seed_degree:
+            return shares
+        references = self.graph.relations["cites"].forward.degrees[torch.from_numpy(rows).to(self.graph.device)]
+        weights = shares * np.maximum(references.cpu().numpy(), 1) ** self.settings.seed_degree
+        return weights / weights.sum()
 
-    def _pagerank(self, seed_rows: np.ndarray, seed_weights: np.ndarray, cutoff: int, generator: torch.Generator) -> torch.Tensor:
-        """Estimate every work's PageRank for one query: exact push, then walks from what's left."""
+    def _pagerank(self, seed_rows: np.ndarray, shares: np.ndarray, cutoff: int, generator: torch.Generator) -> torch.Tensor:
+        """Estimate every work's PageRank for one query from the seeds' RRF shares: exact push, then walks from what's left."""
 
         device = self.graph.device
+        start = self._personalization(seed_rows, shares)
         estimate = torch.zeros(self.graph.works, device=device)
         residual = torch.zeros(self.graph.works, device=device)
-        residual[torch.from_numpy(seed_rows).to(device)] = torch.from_numpy(seed_weights).float().to(device)
+        residual[torch.from_numpy(seed_rows).to(device)] = torch.from_numpy(start).float().to(device)
         entity_residual = {
             relation.name: torch.zeros(len(relation.backward.degrees), device=device) for relation in self.relations if relation.entity
         }
@@ -160,9 +163,9 @@ class PprRetriever(Retriever):
         if self.settings.walks:
             self._walk(estimate, residual, entity_residual, cutoff, generator)
 
-        # Leave out the part of each seed's own mass that stopped where it started
-        kept = (1 - self.settings.seed_mass) * self.settings.alpha * seed_weights
-        estimate[torch.from_numpy(seed_rows).to(device)] -= torch.from_numpy(kept).float().to(device)
+        # Swap the mass each seed kept by stopping where it started for its own score
+        own = self.settings.alpha * (self.settings.seed_mass * shares - start)
+        estimate[torch.from_numpy(seed_rows).to(device)] += torch.from_numpy(own).float().to(device)
         return estimate.clamp_(min=0)
 
     def _push(self, estimate: torch.Tensor, residual: torch.Tensor, entity_residual: dict[str, torch.Tensor], cutoff: int) -> None:

@@ -101,7 +101,8 @@ class PprConfig:
     max_steps: int = 40
     # Weight each seed's starting mass by RRF score × (reference count) ** seed_degree; 0 = RRF score alone
     seed_degree: float = 0.0
-    # Share of the mass each seed keeps by stopping where it starts that counts toward its score; 1 = plain PageRank
+    # Each seed's own score is seed_mass × alpha × its RRF share, in place of the mass it keeps by stopping
+    # where it starts; 1 with seed_degree = 0 is plain PageRank, 0 scores seeds only by what reaches them
     seed_mass: float = 1.0
     seed: int = 0
     # "auto" uses CUDA when there is a GPU, else the CPU

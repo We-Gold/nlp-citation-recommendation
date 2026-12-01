@@ -45,6 +45,16 @@ topics, keywords and funders), personalized to the top RRF seeds weighted by the
    - Round 2: `seed_mass` (how much of the mass a seed keeps by stopping where it starts counts toward
      its score), `seed_degree` (weight each seed by reference count^γ, undoing the first-hop split),
      and dead ends now drop their mass instead of keeping it.
+   - Round 2 results: both fixes together take recall@30 from 0.131 to 0.200 (map 0.051 → 0.064);
+     either alone gives under 0.165. Adding citations-heavy without author gives the best: 0.217 recall@30,
+     0.079 map. Citations only gives 0.211. γ = 0.5 matches γ = 1 on recall with better map (0.073 vs
+     0.064). Alpha doesn't matter.
+   - Remaining gap to seed_refs (0.244): the seeds no longer vote for themselves, which was worth 0.021
+     to seed_refs. Keeping their mass doesn't work with γ = 1 (`mass-0.5-degree-1` 0.179), since the
+     kept mass grows with reference count. So a seed's own score is now seed_mass × alpha × its RRF
+     share. A seed's vote for each reference is about (1 − alpha) × share of cites / (mean reference count)
+     ≈ 0.01 × its RRF share, so seed_mass around 0.05 puts self and reference votes on equal footing.
+   - Round 3: base = mass 0, γ = 1, citations-heavy without author; sweep seed_mass 0.02–0.25 and γ 0.5–0.75.
 4. **Learned relation weights.** A `relation_weights` step on the `train` split: start each relation's
    weight at how often a seed's link through it is a true citation, then adjust one weight at a time
    (coordinate ascent on recall@30), keeping changes that help. `[ppr] relations = "learned"` uses them.
