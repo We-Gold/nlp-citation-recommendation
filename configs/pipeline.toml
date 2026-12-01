@@ -204,6 +204,12 @@ seeds = 100
 cocitation = 0.3
 
 # PageRank settings to compare on the tune split; each variant overrides [ppr], merging any relations.
+# While tuning, skip the walks and push less deeply: in round 1 neither changed recall@30, map@30 or
+# ndcg@30 by more than 0.001, and they cost most of the time. The walks only add depth (recall@500).
+[ppr_sweep.fixed]
+walks = 0
+r_max = 1e-5
+
 # Round 3: [ppr] holds round 2's best; seeds now score seed_mass × alpha × RRF share for themselves
 [[ppr_sweep.variants]]
 name = "self-0.02"

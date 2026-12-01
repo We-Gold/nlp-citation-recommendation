@@ -127,6 +127,8 @@ class VerifyConfig:
 class SweepConfig:
     # Each variant names itself and overrides the method's settings; table settings such as relations are merged
     variants: tuple[dict[str, Any], ...] = ()
+    # Settings applied to the base and every variant, such as cheaper settings while tuning
+    fixed: dict[str, Any] = field(default_factory=dict)
 
 
 # Query sets drawn from one shuffled order per year, test first, so they never overlap

@@ -50,17 +50,14 @@ class SweepStep(Step):
         return all((self.directory / name).exists() for name in ("results.parquet", "summary.csv"))
 
     def variants(self) -> dict[str, Any]:
-        """The base settings plus each configured variant, with table settings merged into the base."""
+        """The base settings plus each configured variant, all with the sweep's fixed settings."""
 
-        base = self.base()
+        base = merged(self.base(), self.sweep().fixed)
         variants = {"base": base}
         for variant in self.sweep().variants:
             overrides = dict(variant)
             name = overrides.pop("name")
-            for key, value in overrides.items():
-                if isinstance(value, dict):
-                    overrides[key] = {**getattr(base, key), **value}
-            variants[name] = replace(base, **overrides)
+            variants[name] = merged(base, overrides)
         return variants
 
     def run(self) -> dict[str, Any]:
@@ -148,6 +145,13 @@ class PprSweepStep(SweepStep):
         names = sorted({name for variant in variants.values() for name in graph_step.relation_names(variant.relations)})
         graph = PprGraph(Graph(graph_step.directory, names), specter2.published, self.base().device)
         return {name: PprRetriever(seeds, specter2, graph, variant) for name, variant in variants.items()}
+
+
+def merged(settings: Any, overrides: dict[str, Any]) -> Any:
+    """Override settings, merging tables such as relations into the existing ones."""
+
+    overrides = {key: {**getattr(settings, key), **value} if isinstance(value, dict) else value for key, value in overrides.items()}
+    return replace(settings, **overrides)
 
 
 class CachedSeeds(RrfRetriever):
