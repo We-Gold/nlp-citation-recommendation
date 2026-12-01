@@ -45,7 +45,7 @@ make relation_weights SLURM=1               # learn the weights on train papers,
 
 `relation_weights` fits `[ppr.relations]` on the first `queries_per_year` train papers of each year (never tune or test). Each relation's weight starts at how often one step from a seed through it lands on a true citation. Then, one relation at a time, it tries each of `factors` on that weight (0 drops the relation) and keeps the best if it raises `metric` by at least `min_gain`. Settings live in `[relation_weights]`; while fitting, PageRank uses `fixed` over the rest of `[ppr]`. It writes `relation_weights/weights.json` (hit rates, starting and learned weights, and their scores) and `history.csv` (every trial), which together show how much each kind of link matters.
 
-Set `relations = "learned"` in `[ppr]`, or in a sweep variant, to use the learned weights. Steps that need them learn them first, so `make ppr_sweep SPLIT=tune SLURM=1` with the `learned` variant runs `relation_weights` and then compares learned weights against hand-set ones on tune.
+`[ppr]` uses the learned weights (`relations = "learned"`), which beat the hand-set ones on tune; set a `[ppr.relations]` table instead to use your own. Steps that need the learned weights learn them first, so `make ppr_sweep SPLIT=tune SLURM=1` runs `relation_weights` if it hasn't run yet.
 
 ## Query sets
 

@@ -54,7 +54,13 @@ topics, keywords and funders), personalized to the top RRF seeds weighted by the
      kept mass grows with reference count. So a seed's own score is now seed_mass × alpha × its RRF
      share. A seed's vote for each reference is about (1 − alpha) × share of cites / (mean reference count)
      ≈ 0.01 × its RRF share, so seed_mass around 0.05 puts self and reference votes on equal footing.
-   - Round 3: base = mass 0, γ = 1, citations-heavy without author; sweep seed_mass 0.02–0.25 and γ 0.5–0.75.
+   - Round 3: base = mass 0, γ = 1, citations-heavy without author; sweep seed_mass 0.02–0.25 and γ 0.5–0.75,
+     and the learned weights (phase 4), all with push alone at `r_max` 1e-5 to save time.
+   - Round 3 results: the learned weights win on every metric (recall@30 0.218 vs 0.202 for the base, map
+     0.085 vs 0.068, ndcg 0.194 vs 0.164, recall@500 0.52 vs 0.41). seed_mass 0.05–0.1 adds under 0.007 and
+     γ = 0.75 under 0.002; γ = 0.5 trades recall for map again. But the cheap settings cost the base 0.015
+     recall@30 (0.217 at full settings in round 2), unlike plain PageRank in round 1, so they're dropped.
+   - Round 4: `[ppr]` uses the learned weights; at full settings, try them with seed_mass 0.1 and γ 0.75.
 4. **Learned relation weights.** A `relation_weights` step on the `train` split: start each relation's
    weight at how often one step from a seed through it lands on a true citation, then adjust one weight
    at a time (coordinate ascent on recall@30), keeping changes that help. `[ppr] relations = "learned"`
