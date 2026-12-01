@@ -132,6 +132,24 @@ class RelationWeightsConfig:
 
 
 @dataclass(frozen=True)
+class RerankConfig:
+    # Train papers per year to learn from
+    queries_per_year: int = 40
+    # Candidates: the top pool_depth works from ppr and from seed_refs, plus the top rrf_depth from RRF
+    pool_depth: int = 500
+    rrf_depth: int = 100
+    # Every holdout_every-th train paper is held out to stop training once its nDCG@30 stops improving
+    holdout_every: int = 5
+    # LightGBM LambdaMART settings
+    learning_rate: float = 0.05
+    num_leaves: int = 31
+    min_data_in_leaf: int = 50
+    rounds: int = 1000
+    early_stopping: int = 50
+    seed: int = 0
+
+
+@dataclass(frozen=True)
 class VerifyConfig:
     reference: str = "rrf"
     # Recommendations per paper that the popularity and long-tail checks look at
@@ -199,6 +217,7 @@ class Config:
     seed_refs: SeedRefsConfig = field(default_factory=SeedRefsConfig)
     ppr: PprConfig = field(default_factory=PprConfig)
     relation_weights: RelationWeightsConfig = field(default_factory=RelationWeightsConfig)
+    rerank: RerankConfig = field(default_factory=RerankConfig)
     evaluation: EvaluationConfig = field(default_factory=EvaluationConfig)
     graph_coverage: GraphCoverageConfig = field(default_factory=GraphCoverageConfig)
     verify: VerifyConfig = field(default_factory=VerifyConfig)
@@ -225,6 +244,7 @@ class Config:
             seed_refs=SeedRefsConfig(**section(raw, "seed_refs")),
             ppr=PprConfig(**section(raw, "ppr")),
             relation_weights=RelationWeightsConfig(**section(raw, "relation_weights")),
+            rerank=RerankConfig(**section(raw, "rerank")),
             evaluation=EvaluationConfig(**section(raw, "evaluation")),
             graph_coverage=GraphCoverageConfig(**section(raw, "graph_coverage")),
             verify=VerifyConfig(**section(raw, "verify")),

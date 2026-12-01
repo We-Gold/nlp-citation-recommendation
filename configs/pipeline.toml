@@ -89,6 +89,20 @@ factors = [0.0, 0.5, 2.0]
 settings = { seed_mass = [0.0, 0.05, 0.1, 0.25, 0.5], seed_degree = [0.0, 0.5, 0.75, 1.0], alpha = [0.1, 0.2, 0.3] }
 fixed = { walks = 0, r_max = 1e-5 }
 
+# LambdaMART reranker over the pooled candidates of ppr (top pool_depth), seed_refs (top pool_depth)
+# and RRF (top rrf_depth), trained on the first queries_per_year train papers of each year
+[rerank]
+queries_per_year = 40
+pool_depth = 500
+rrf_depth = 100
+holdout_every = 5
+learning_rate = 0.05
+num_leaves = 31
+min_data_in_leaf = 50
+rounds = 1000
+early_stopping = 50
+seed = 0
+
 [evaluation]
 year_start = 2000
 year_end = 2025
@@ -96,7 +110,7 @@ year_end = 2025
 splits = { test = 20, tune = 20, train = 100 }
 min_relevant = 5
 seed = 0
-methods = ["most_cited", "bm25", "specter2", "rrf", "seed_refs", "walk", "ppr"]
+methods = ["most_cited", "bm25", "specter2", "rrf", "seed_refs", "walk", "ppr", "rerank"]
 metrics = ["recall@30", "precision@15", "map@30", "ndcg@30", "recall@100", "recall@500"]
 batch_size = 64
 

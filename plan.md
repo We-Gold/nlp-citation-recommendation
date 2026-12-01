@@ -71,8 +71,12 @@ topics, keywords and funders), personalized to the top RRF seeds weighted by the
 5. **Path importance and stronger checks.**
    - Report each relation's share of the score reaching the top 30 (from push).
    - Let `verify` compare against several reference methods (`rrf` and `seed_refs`).
-6. **Report on test.** Freeze settings, `make baseline_eval verify SLURM=1`. The PPR score also becomes a
-   feature for the LambdaMART reranker.
+6. **Report on test.** Freeze settings, `make baseline_eval verify SLURM=1`. Done for hand-set PPR: recall@30
+   0.209 (seed_refs 0.258, RRF 0.114), recall@500 0.557, the best of any method.
+7. **LambdaMART reranker** (`rerank`). Pool the top 500 of PPR and seed_refs and the top 100 of RRF, and rank
+   them with LightGBM LambdaMART trained on train papers. Features: each method's rank, SPECTER2 similarity,
+   citations before the query, age. Like Liu et al. (CIKM 2014), it combines text and graph feedback with
+   learning-to-rank, so seed_refs and PPR become inputs instead of competitors.
 
 ## Not doing
 

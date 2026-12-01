@@ -27,6 +27,7 @@ Builds the heterogeneous graph (works linked by citations, related works, author
 | `seed_refs` | Each RRF seed votes for itself and the works it cites | `[seed_refs]` |
 | `walk` | Cosine-similarity-weighted random walks from the RRF seeds | `[walk]`, `[walk.relations]` |
 | `ppr` | Approximate personalized PageRank from the RRF seeds over the whole heterogeneous graph (see below) | `[ppr]`, `[ppr.relations]` |
+| `rerank` | LambdaMART reranker over the pooled `ppr`, `seed_refs` and RRF candidates, trained on train papers (see below) | `[rerank]` |
 
 ## Personalized PageRank
 
@@ -46,6 +47,16 @@ make relation_weights SLURM=1               # learn the weights on train papers,
 `relation_weights` fits `[ppr.relations]` on the first `queries_per_year` train papers of each year (never tune or test). Each relation's weight starts at how often one step from a seed through it lands on a true citation. Then, one relation at a time, it tries each of `factors` on that weight (0 drops the relation), and one setting at a time, each value in `settings` (`seed_mass`, `seed_degree`, `alpha`), keeping the best change if it raises `metric` by at least `min_gain`. Settings live in `[relation_weights]`; while fitting, PageRank uses `fixed` over the rest of `[ppr]`. It writes `relation_weights/weights.json` (hit rates, starting and learned weights, learned settings, and their scores) and `history.csv` (every trial), which together show how much each kind of link matters.
 
 `[ppr]` uses the learned weights and settings (`relations = "learned"`, which also replaces `seed_mass`, `seed_degree` and `alpha`), since learned weights beat the hand-set ones on tune; set a `[ppr.relations]` table instead to use your own. Steps that need the learned weights learn them first, so `make ppr_sweep SPLIT=tune SLURM=1` runs `relation_weights` if it hasn't run yet.
+
+## LambdaMART reranker
+
+`rerank` pools the top `pool_depth` works from `ppr` and from `seed_refs` and the top `rrf_depth` from RRF, then reorders them with a LightGBM LambdaMART model (nDCG@30). Each candidate's features are its rank in each of the three methods, its SPECTER2 similarity to the query, its citation count from works published before the query (today's count would leak later citations), and its age. It trains on the first `queries_per_year` train papers of each year, holding out every `holdout_every`-th one to stop training, and logs feature importance and held-out recall@30 against each method. It writes `rerank/model.txt` and `rerank/importance.json`.
+
+```bash
+uv sync                                     # on the login node: installs LightGBM, since compute nodes may lack internet
+make rerank SLURM=1                         # build features and train, on a GPU
+make verify SLURM=1                         # evaluate every method, rerank included, on test
+```
 
 ## Query sets
 

@@ -40,13 +40,13 @@ define run
 endef
 endif
 
-STEPS := preprocess bm25 specter2 rrf graph walk most_cited seed_refs train_queries relation_weights ppr eval_queries \
+STEPS := preprocess bm25 specter2 rrf graph walk most_cited seed_refs train_queries relation_weights ppr rerank eval_queries \
          baseline_eval graph_coverage verify walk_sweep seed_refs_sweep ppr_sweep
 
 # The graph steps hold the graph and embeddings in memory. PageRank runs on the GPU, and so do the
 # evaluations that score it; the rest of the graph steps only need CPUs
 CPU_STEPS := graph walk most_cited seed_refs graph_coverage walk_sweep seed_refs_sweep
-GPU_GRAPH_STEPS := relation_weights ppr ppr_sweep baseline_eval verify
+GPU_GRAPH_STEPS := relation_weights ppr rerank ppr_sweep baseline_eval verify
 GRAPH_STEPS := $(CPU_STEPS) $(GPU_GRAPH_STEPS)
 $(CPU_STEPS) $(addprefix force-,$(CPU_STEPS)): SLURM_GRES =
 $(GRAPH_STEPS) $(addprefix force-,$(GRAPH_STEPS)) walk-eval: SLURM_MEM = 64g
@@ -78,6 +78,7 @@ help:
 	@echo "  make seed_refs_sweep SPLIT=tune   same for the [seed_refs_sweep] variants"
 	@echo "  make ppr_sweep SPLIT=tune  same for the [ppr_sweep] variants (on a GPU)"
 	@echo "  make relation_weights      learn ppr's relation weights and settings on train papers (on a GPU)"
+	@echo "  make rerank                train the LambdaMART reranker on train papers (on a GPU)"
 	@echo "  SPLIT=tune|train           run any evaluation target on another query set (default: test)"
 	@echo "Status targets (always local):"
 	@echo "  make status                show each step's progress"
