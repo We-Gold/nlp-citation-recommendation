@@ -58,6 +58,8 @@ make rerank SLURM=1                         # build features and train, on a GPU
 make verify SLURM=1                         # evaluate every method, rerank included, on test
 ```
 
+To queue a job behind a running one, pass its job id: `make verify SLURM=1 SLURM_AFTER=<job id>` starts once that job ends, however it ends.
+
 ## Query sets
 
 Evaluation papers come from one shuffled order per year, split into `test` (20 per year, the reported numbers), `tune` (20 per year, for choosing settings) and `train` (100 per year, for learned models). The sets never overlap. Add `SPLIT=tune` or `SPLIT=train` to any evaluation target to run on another set. Its outputs go to `<step>-<split>/` and its log to `logs/<step>-<split>.log`; test keeps the plain names.

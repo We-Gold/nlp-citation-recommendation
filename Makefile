@@ -19,10 +19,12 @@ SLURM_MEM       ?= 32g
 SLURM_TIME      ?= 08:00:00
 SLURM_ACCOUNT   ?=
 SLURM_NODE      ?=
+# Slurm job id to wait for before starting, e.g. SLURM_AFTER=2618911 (runs once that job ends, however it ends)
+SLURM_AFTER     ?=
 # Expanded when a target runs, so targets can override any SLURM_* default below
 SLURM_OPTS       = -p $(SLURM_PARTITION) $(if $(SLURM_GRES),--gres=$(SLURM_GRES)) -c $(SLURM_CPUS) \
                    --mem=$(SLURM_MEM) -t $(SLURM_TIME) $(if $(SLURM_ACCOUNT),-A $(SLURM_ACCOUNT)) \
-                   $(if $(SLURM_NODE),-w $(SLURM_NODE))
+                   $(if $(SLURM_NODE),-w $(SLURM_NODE)) $(if $(SLURM_AFTER),--dependency=afterany:$(SLURM_AFTER))
 
 # Run citerec with arguments $(2), logging to $(LOG_DIR)/$(1).log
 ifeq ($(SLURM),)
