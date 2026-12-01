@@ -32,10 +32,19 @@ topics, keywords and funders), personalized to the top RRF seeds weighted by the
    (one graph rebuild). Done.
 2. **PPR method.** `retrieval/ppr.py` (push and walks), `PprStep`, `[ppr]` config, `ppr_sweep`, Make
    targets on the GPU partition, README. Done.
-3. **Tune on `tune`.** `make ppr_sweep SPLIT=tune SLURM=1`:
-   - push only vs. push and walks; `alpha`; `r_max`; walk budget
-   - citations only vs. all relations; drop-one-relation ablations
-   - Check: citations-only push should roughly match seed_refs with co-citation.
+3. **Tune on `tune`.** `make ppr_sweep SPLIT=tune SLURM=1`.
+   - Round 1 (plain PageRank): recall@30 0.131, against 0.244 for seed_refs and 0.114 for RRF; recall@500
+     0.53–0.55, as good as the walk. Push alone matches push and walks at the top, and walks only add
+     depth. `r_max` barely matters. Dropping author helps most (+0.011), then citations-heavy (+0.007)
+     and alpha 0.1 (+0.004). Dropping related hurts.
+   - Diagnosis: on the sample, 93% of the top 30 are the seeds themselves (81% with citations only,
+     most of them works with no references, which kept all their mass). Plain PageRank leaves alpha of
+     each seed's mass on the seed, while a cited work gets roughly (1 − alpha) × weight / reference
+     count from each seed, so the seeds outrank everything they point to and the top 30 is a reordered
+     RRF. The split over references is also what `normalize = 1` did to seed_refs (−0.094).
+   - Round 2: `seed_mass` (how much of the mass a seed keeps by stopping where it starts counts toward
+     its score), `seed_degree` (weight each seed by reference count^γ, undoing the first-hop split),
+     and dead ends now drop their mass instead of keeping it.
 4. **Learned relation weights.** A `relation_weights` step on the `train` split: start each relation's
    weight at how often a seed's link through it is a true citation, then adjust one weight at a time
    (coordinate ascent on recall@30), keeping changes that help. `[ppr] relations = "learned"` uses them.
@@ -43,8 +52,6 @@ topics, keywords and funders), personalized to the top RRF seeds weighted by the
 5. **Path importance and stronger checks.**
    - Report each relation's share of the score reaching the top 30 (from push).
    - Let `verify` compare against several reference methods (`rrf` and `seed_refs`).
-   - Variant weighting each seed by (reference count)^γ, since splitting a seed's mass evenly over long
-     reference lists hurt seed_refs (`normalize = 1` cost 0.094 recall@30).
 6. **Report on test.** Freeze settings, `make baseline_eval verify SLURM=1`. The PPR score also becomes a
    feature for the LambdaMART reranker.
 

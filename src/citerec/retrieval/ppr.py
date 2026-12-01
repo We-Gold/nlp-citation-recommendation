@@ -81,12 +81,14 @@ class PprGraph:
 class PprRetriever(Retriever):
     """Approximate personalized PageRank from the RRF seeds over the heterogeneous graph, computed like FORA.
 
-    The seeds share the starting mass by RRF score. From a work, a walk stops with probability
-    alpha; otherwise it picks a relation by its weight among those the work has links through,
-    then a linked work uniformly (passing through an author, venue and so on for entity
-    relations). Forward push spreads the mass exactly until every node's residual is below r_max
+    The seeds share the starting mass by RRF score, optionally times their reference count to a
+    power. From a work, a walk stops with probability alpha; otherwise it picks a relation by its
+    weight among those the work has links through, then a linked work uniformly (passing through
+    an author, venue and so on for entity relations). Walks at a work with nothing to follow are
+    dropped. Forward push spreads the mass exactly until every node's residual is below r_max
     times its link count, then random walks from the residuals estimate where the rest ends up.
-    Works are ranked by their estimated PageRank.
+    Works are ranked by their estimated PageRank, optionally leaving out the mass the seeds keep
+    by stopping where they start.
 
     Only works published before the query are ever reached, which also keeps out the query itself.
     """
@@ -108,6 +110,9 @@ class PprRetriever(Retriever):
         # A work's links over every relation it may follow, which scales its push threshold
         self.degrees = sum(relation.forward.degrees for relation in self.relations).float()
 
+        if settings.seed_degree and "cites" not in graph.relations:
+            raise ValueError("ppr.seed_degree weights seeds by their references, so the cites relation must be used")
+
     def search(self, queries: list[Query], depth: int) -> list[list[str]]:
         seeds = self.rrf.search_scored(queries, self.settings.seeds)
 
@@ -124,9 +129,21 @@ class PprRetriever(Retriever):
 
             rows = self.specter2.rows([work_id for work_id, _score in query_seeds])
             scores = np.array([score for _work_id, score in query_seeds])
-            pagerank = self._pagerank(rows, scores / scores.sum(), days_since_epoch(query.published), generator)
+            pagerank = self._pagerank(rows, self._personalization(rows, scores), days_since_epoch(query.published), generator)
             rankings.append(self._top(pagerank, depth))
         return rankings
+
+    def _personalization(self, rows: np.ndarray, scores: np.ndarray) -> np.ndarray:
+        """Each seed's share of the starting mass: its RRF score times its reference count to the seed_degree power.
+
+        A work's mass is split evenly over its references, so a seed with many references would
+        otherwise give each one less; seed_degree = 1 undoes that split for the first hop.
+        """
+
+        if self.settings.seed_degree:
+            references = self.graph.relations["cites"].forward.degrees[torch.from_numpy(rows).to(self.graph.device)]
+            scores = scores * np.maximum(references.cpu().numpy(), 1) ** self.settings.seed_degree
+        return scores / scores.sum()
 
     def _pagerank(self, seed_rows: np.ndarray, seed_weights: np.ndarray, cutoff: int, generator: torch.Generator) -> torch.Tensor:
         """Estimate every work's PageRank for one query: exact push, then walks from what's left."""
@@ -142,7 +159,11 @@ class PprRetriever(Retriever):
         self._push(estimate, residual, entity_residual, cutoff)
         if self.settings.walks:
             self._walk(estimate, residual, entity_residual, cutoff, generator)
-        return estimate
+
+        # Leave out the part of each seed's own mass that stopped where it started
+        kept = (1 - self.settings.seed_mass) * self.settings.alpha * seed_weights
+        estimate[torch.from_numpy(seed_rows).to(device)] -= torch.from_numpy(kept).float().to(device)
+        return estimate.clamp_(min=0)
 
     def _push(self, estimate: torch.Tensor, residual: torch.Tensor, entity_residual: dict[str, torch.Tensor], cutoff: int) -> None:
         """Spread mass exactly, round by round, until every node's residual is below r_max times its link count."""
@@ -186,13 +207,9 @@ class PprRetriever(Retriever):
     ) -> None:
         """Pass each row's mass along its relations by weight, split evenly over each relation's links."""
 
+        # Mass at works with nothing to follow is dropped, as their walks would be
         counts, weights, totals = self._choices(rows, cutoff)
-
-        # Works with nothing to follow keep their mass, as a walk would stop there
-        stuck = totals == 0
-        estimate.index_add_(0, rows[stuck], mass[stuck])
-
-        shares = mass[:, None] * weights / torch.where(stuck, 1, totals)[:, None] / counts.clamp(min=1)
+        shares = mass[:, None] * weights / totals.clamp(min=1e-12)[:, None] / counts.clamp(min=1)
         for index, relation in enumerate(self.relations):
             targets, sources = relation.forward.links(rows, counts[:, index])
             (entity_residual[relation.name] if relation.entity else residual).index_add_(0, targets, shares[sources, index])
@@ -227,12 +244,12 @@ class PprRetriever(Retriever):
         positions, carried = torch.cat(positions), torch.cat(carried)
 
         for _ in range(settings.max_steps):
-            # Walks that stop, or have nothing to follow, leave their mass where they are
+            # Walks that stop leave their mass where they are; walks with nothing to follow are dropped
             counts, weights, totals = self._choices(positions, cutoff)
-            stopped = (torch.rand(len(positions), generator=generator, device=positions.device) < settings.alpha) | (totals == 0)
+            stopped = torch.rand(len(positions), generator=generator, device=positions.device) < settings.alpha
             estimate.index_add_(0, positions[stopped], carried[stopped])
 
-            moving = ~stopped
+            moving = ~stopped & (totals > 0)
             positions, carried = positions[moving], carried[moving]
             if not len(positions):
                 return

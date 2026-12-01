@@ -99,6 +99,10 @@ class PprConfig:
     # Random walks that estimate where the leftover mass ends up; 0 ranks by pushed mass alone
     walks: int = 10_000
     max_steps: int = 40
+    # Weight each seed's starting mass by RRF score × (reference count) ** seed_degree; 0 = RRF score alone
+    seed_degree: float = 0.0
+    # Share of the mass each seed keeps by stopping where it starts that counts toward its score; 1 = plain PageRank
+    seed_mass: float = 1.0
     seed: int = 0
     # "auto" uses CUDA when there is a GPU, else the CPU
     device: str = "auto"
