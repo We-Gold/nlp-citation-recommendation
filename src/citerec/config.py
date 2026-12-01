@@ -107,7 +107,7 @@ class PprConfig:
     seed: int = 0
     # "auto" uses CUDA when there is a GPU, else the CPU
     device: str = "auto"
-    # Relation weights, or "learned" for the ones relation_weights fits on the train split
+    # Relation weights, or "learned" for the weights and settings relation_weights fits on the train split
     relations: dict[str, float] | str = field(default_factory=lambda: dict(DEFAULT_RELATIONS))
 
 
@@ -121,6 +121,12 @@ class RelationWeightsConfig:
     # Passes over the relations, each trying every factor on one weight at a time
     rounds: int = 1
     factors: tuple[float, ...] = (0.0, 0.5, 2.0)
+    # Values to try for each of these [ppr] settings, one setting at a time after the relations
+    settings: dict[str, Any] = field(default_factory=lambda: {
+        "seed_mass": (0.0, 0.05, 0.1, 0.25, 0.5),
+        "seed_degree": (0.0, 0.5, 0.75, 1.0),
+        "alpha": (0.1, 0.2, 0.3),
+    })
     # PageRank settings while fitting, over the rest of [ppr]
     fixed: dict[str, Any] = field(default_factory=lambda: {"walks": 0, "r_max": 1e-5})
 

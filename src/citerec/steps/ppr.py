@@ -24,14 +24,15 @@ class PprStep(RetrieverStep):
         return asdict(self.config.ppr)
 
     def settings(self, settings: PprConfig | None = None) -> PprConfig:
-        """PageRank settings (by default [ppr]) with learned relation weights filled in."""
+        """PageRank settings (by default [ppr]) with the learned relation weights and settings filled in."""
 
         settings = settings or self.config.ppr
         if isinstance(settings.relations, dict):
             return settings
         if settings.relations != LEARNED:
             raise ValueError(f"ppr.relations must be a table of weights or {LEARNED!r}, not {settings.relations!r}")
-        return replace(settings, relations=self.steps["relation_weights"].weights())
+        learned = self.steps["relation_weights"]
+        return replace(settings, relations=learned.weights(), **learned.learned_settings())
 
     def run(self) -> dict[str, Any]:
         # Nothing to build since PageRank is computed at search time, but catch unknown relations early

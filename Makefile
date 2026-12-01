@@ -77,7 +77,7 @@ help:
 	@echo "  make walk_sweep SPLIT=tune compare the [walk_sweep] variants on the tune queries"
 	@echo "  make seed_refs_sweep SPLIT=tune   same for the [seed_refs_sweep] variants"
 	@echo "  make ppr_sweep SPLIT=tune  same for the [ppr_sweep] variants (on a GPU)"
-	@echo "  make relation_weights      learn [ppr.relations] on the train papers (on a GPU)"
+	@echo "  make relation_weights      learn ppr's relation weights and settings on train papers (on a GPU)"
 	@echo "  SPLIT=tune|train           run any evaluation target on another query set (default: test)"
 	@echo "Status targets (always local):"
 	@echo "  make status                show each step's progress"

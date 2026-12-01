@@ -33,11 +33,12 @@ class TrainQueriesStep(EvalQueriesStep):
 
 
 class RelationWeightsStep(Step):
-    """Learn PageRank's relation weights on train papers.
+    """Learn PageRank's relation weights and its seed settings on train papers.
 
     Each weight starts at how often one step from a seed through that relation lands on a true
     citation. Then, one relation at a time, each factor in `factors` is tried on its weight, and
-    the best is kept if it raises the metric by at least `min_gain`.
+    then, one setting at a time, each value in `settings` is tried on it (coordinate ascent). The
+    best change is kept if it raises the metric by at least `min_gain`.
     """
 
     name = "relation_weights"
@@ -60,6 +61,12 @@ class RelationWeightsStep(Step):
         stored = read_json(self.weights_path)
         return stored["learned"] if stored else {}
 
+    def learned_settings(self) -> dict[str, float]:
+        """The learned [ppr] settings, or none before this step has run."""
+
+        stored = read_json(self.weights_path)
+        return stored["learned_settings"] if stored else {}
+
     def run(self) -> dict[str, Any]:
         # Import torch lazily so status checks stay fast
         from citerec.retrieval.ppr import PprGraph, PprRetriever, hit_rates
@@ -75,39 +82,51 @@ class RelationWeightsStep(Step):
         names = [relation.name for relation in graph_step.relations()]
         graph = PprGraph(Graph(graph_step.directory, names), specter2.published, ppr.device)
 
-        def score(weights: dict[str, float]) -> float:
-            retriever = PprRetriever(seeds, specter2, graph, replace(ppr, relations=weights))
+        def score(weights: dict[str, float], tuned: dict[str, float]) -> float:
+            retriever = PprRetriever(seeds, specter2, graph, replace(ppr, relations=weights, **tuned))
             retriever.name = "ppr:trial"
             return fmean(result[metric.name] for result in evaluate(retriever, cases, [metric], self.config.evaluation.batch_size))
 
         rates = hit_rates(graph, seeds, specter2, cases, ppr.seeds)
         log.info("relation_weights: one-step hit rates %s", format_weights(rates))
         weights = normalize(rates)
-        best = initial = score(weights)
-        history = [{"round": 0, "relation": "", "factor": 1.0, metric.name: best, "kept": True, **weights}]
-        log.info("relation_weights: start %s = %.4f with %s", metric.name, best, format_weights(weights))
+        tuned = {name: getattr(ppr, name) for name in settings.settings}
+        best = initial = score(weights, tuned)
+        history = [{"round": 0, "change": "start", metric.name: best, "kept": True, **weights, **tuned}]
+        log.info("relation_weights: start %s = %.4f with %s", metric.name, best, format_weights({**weights, **tuned}))
+
+        def keep_best(round_number: int, trials: list[tuple[str, dict[str, float], dict[str, float]]]) -> None:
+            # Score every trial and keep the best if it helps enough
+            nonlocal best, weights, tuned
+            scored = []
+            for change, trial_weights, trial_tuned in trials:
+                scored.append((score(trial_weights, trial_tuned), change, trial_weights, trial_tuned))
+                log.info("relation_weights: %s -> %s = %.4f", change, metric.name, scored[-1][0])
+            if not scored:
+                return
+            result, chosen, chosen_weights, chosen_tuned = max(scored, key=lambda trial: trial[0])
+            kept = result >= best + settings.min_gain
+            history.extend(
+                {"round": round_number, "change": change, metric.name: value, "kept": kept and change == chosen, **trial_weights, **trial_tuned}
+                for value, change, trial_weights, trial_tuned in scored
+            )
+            if kept:
+                best, weights, tuned = result, chosen_weights, chosen_tuned
 
         for round_number in range(1, settings.rounds + 1):
             for name in names:
-                # Try every factor on this relation's current weight and keep the best if it helps enough
+                # Try every factor on this relation's current weight
                 trials = []
                 for factor in settings.factors:
                     trial = {**weights, name: weights[name] * factor}
                     if trial != weights and any(trial.values()):
-                        trial = normalize(trial)
-                        trials.append((score(trial), factor, trial))
-                        log.info("relation_weights: %s × %g -> %s = %.4f", name, factor, metric.name, trials[-1][0])
-                if not trials:
-                    continue
+                        trials.append((f"{name} × {factor:g}", normalize(trial), tuned))
+                keep_best(round_number, trials)
 
-                result, factor, trial = max(trials, key=lambda candidate: candidate[0])
-                kept = result >= best + settings.min_gain
-                history.extend(
-                    {"round": round_number, "relation": name, "factor": tried, metric.name: value, "kept": kept and tried == factor, **weighted}
-                    for value, tried, weighted in trials
-                )
-                if kept:
-                    best, weights = result, trial
+            for name, values in settings.settings.items():
+                # Try every other value of this setting
+                trials = [(f"{name} = {value:g}", weights, {**tuned, name: value}) for value in values if value != tuned[name]]
+                keep_best(round_number, trials)
 
         write_json(self.weights_path, {
             "metric": metric.name,
@@ -116,10 +135,11 @@ class RelationWeightsStep(Step):
             "initial": normalize(rates),
             "initial_score": initial,
             "learned": weights,
+            "learned_settings": tuned,
             "learned_score": best,
         })
         pacsv.write_csv(pa.Table.from_pylist(history), self.directory / "history.csv")
-        log.info("relation_weights: learned %s = %.4f (from %.4f) with %s", metric.name, best, initial, format_weights(weights))
+        log.info("relation_weights: learned %s = %.4f (from %.4f) with %s", metric.name, best, initial, format_weights({**weights, **tuned}))
         return {"queries": len(cases), "trials": len(history)}
 
 

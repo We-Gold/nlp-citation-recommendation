@@ -76,15 +76,17 @@ device = "auto"
 # { cites = 0.45, cited_by = 0.2, related = 0.15, keyword = 0.1, topic = 0.05, institution = 0.03, funder = 0.02 }
 relations = "learned"
 
-# Learn [ppr.relations] on train papers (used with relations = "learned"): start each weight at how often
-# one step from a seed through that relation lands on a true citation, then try each factor on one weight
-# at a time, keeping the best if it raises the metric by at least min_gain
+# Learn [ppr.relations] and the seed settings on train papers (used with relations = "learned"): start each
+# weight at how often one step from a seed through that relation lands on a true citation, then try each
+# factor on one weight at a time, then each value of one setting at a time, keeping the best change if it
+# raises the metric by at least min_gain. The learned settings replace those in [ppr].
 [relation_weights]
 queries_per_year = 20
 metric = "recall@30"
 min_gain = 0.001
 rounds = 1
 factors = [0.0, 0.5, 2.0]
+settings = { seed_mass = [0.0, 0.05, 0.1, 0.25, 0.5], seed_degree = [0.0, 0.5, 0.75, 1.0], alpha = [0.1, 0.2, 0.3] }
 fixed = { walks = 0, r_max = 1e-5 }
 
 [evaluation]
@@ -210,16 +212,10 @@ cocitation = 0.3
 # [ppr_sweep.fixed] can set cheaper settings for every variant (such as walks = 0, r_max = 1e-5), but in
 # round 3 those cost round 2's best 0.015 recall@30 (0.217 -> 0.202), so round 4 runs at full settings.
 
-# Round 4: [ppr] uses the learned weights, round 3's winner; combine them with round 3's runners-up
+# Round 4: [ppr] uses the learned weights and settings; compare them with round 2's hand-set best
 [[ppr_sweep.variants]]
-name = "self-0.1"
-seed_mass = 0.1
-
-[[ppr_sweep.variants]]
-name = "degree-0.75"
-seed_degree = 0.75
-
-[[ppr_sweep.variants]]
-name = "self-0.1-degree-0.75"
-seed_mass = 0.1
-seed_degree = 0.75
+name = "hand-set"
+seed_mass = 0.0
+seed_degree = 1.0
+alpha = 0.2
+relations = { cites = 0.45, cited_by = 0.2, related = 0.15, author = 0.0, keyword = 0.1, venue = 0.0, topic = 0.05, institution = 0.03, funder = 0.02 }
