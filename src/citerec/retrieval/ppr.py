@@ -3,6 +3,7 @@ import pyarrow as pa
 import torch
 
 from citerec.config import PprConfig
+from citerec.evaluation.cases import EvalCase
 from citerec.retrieval.base import Query, Retriever, days_since_epoch
 from citerec.retrieval.graph import Graph, LoadedRelation
 from citerec.retrieval.rrf import RrfRetriever
@@ -63,6 +64,20 @@ class TensorRelation:
         if self.entity:
             return self.forward.degrees[rows]
         return self.forward.visible(rows, published, cutoff)
+
+    def hit_chances(self, rows: torch.Tensor, hits: torch.Tensor, published: torch.Tensor, cutoff: int) -> tuple[torch.Tensor, torch.Tensor]:
+        """Each row's chance that one step through this relation lands on a hit, and whether it has any link to follow."""
+
+        counts = self.counts(rows, published, cutoff)
+        targets, sources = self.forward.links(rows, counts)
+        if self.entity:
+            # The chance from each entity is the share of its visible works that are hits
+            visible = self.backward.visible(targets, published, cutoff)
+            works, entities = self.backward.links(targets, visible)
+            chances = torch.bincount(entities, weights=hits[works].float(), minlength=len(targets)) / visible.clamp(min=1)
+        else:
+            chances = hits[targets].float()
+        return torch.bincount(sources, weights=chances, minlength=len(rows)) / counts.clamp(min=1), counts > 0
 
 
 class PprGraph:
@@ -309,3 +324,29 @@ def repeat_walks(nodes: torch.Tensor, mass: torch.Tensor, per_mass: torch.Tensor
 
     walks = torch.ceil(mass * per_mass).long()
     return torch.repeat_interleave(nodes, walks), torch.repeat_interleave(mass / walks, walks)
+
+
+def hit_rates(graph: PprGraph, seeds: RrfRetriever, specter2: Specter2Retriever, cases: list[EvalCase], depth: int) -> dict[str, float]:
+    """How often one step from a seed through each relation lands on a true citation of its query.
+
+    Averaged over every seed with a link through the relation, across the given papers.
+    """
+
+    totals = {name: 0.0 for name in graph.relations}
+    seen = {name: 0 for name in graph.relations}
+    rankings = seeds.search_scored([case.query for case in cases], depth)
+
+    for case, ranking in zip(cases, rankings):
+        if not ranking:
+            continue
+        rows = torch.from_numpy(specter2.rows([work_id for work_id, _score in ranking])).to(graph.device)
+        hits = torch.zeros(graph.works, dtype=torch.bool, device=graph.device)
+        hits[torch.from_numpy(specter2.rows(sorted(case.relevant))).to(graph.device)] = True
+
+        cutoff = days_since_epoch(case.query.published)
+        for name, relation in graph.relations.items():
+            chances, linked = relation.hit_chances(rows, hits, graph.published, cutoff)
+            totals[name] += float(chances[linked].sum())
+            seen[name] += int(linked.sum())
+
+    return {name: totals[name] / seen[name] if seen[name] else 0.0 for name in graph.relations}

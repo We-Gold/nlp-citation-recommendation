@@ -10,6 +10,7 @@ from citerec.steps.eval_queries import EvalQueriesStep
 from citerec.steps.graph import GraphStep
 from citerec.steps.graph_coverage import GraphCoverageStep
 from citerec.steps.ppr import PprStep
+from citerec.steps.relation_weights import RelationWeightsStep, TrainQueriesStep
 from citerec.steps.preprocess import PreprocessStep
 from citerec.steps.rrf import RrfStep
 from citerec.steps.specter2 import Specter2Step
@@ -28,6 +29,8 @@ STEP_CLASSES: tuple[type[Step], ...] = (
     WalkStep,
     MostCitedStep,
     SeedRefsStep,
+    TrainQueriesStep,
+    RelationWeightsStep,
     PprStep,
     EvalQueriesStep,
     BaselineEvalStep,

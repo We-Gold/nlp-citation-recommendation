@@ -6,7 +6,7 @@ import pyarrow as pa
 import pyarrow.csv as pacsv
 import pyarrow.parquet as pq
 
-from citerec.config import SweepConfig
+from citerec.config import Config, SweepConfig
 from citerec.evaluation.cases import load_cases
 from citerec.evaluation.metrics import parse_metric
 from citerec.evaluation.runner import evaluate, summarize
@@ -130,8 +130,17 @@ class PprSweepStep(SweepStep):
     depends_on = ("eval_queries", "graph", "rrf", "specter2", "ppr")
     method = "ppr"
 
+    def __init__(self, config: Config, steps: dict[str, Step]):
+        super().__init__(config, steps)
+        # Learn the relation weights first if any variant uses them
+        if any(settings.get("relations") == "learned" for settings in (asdict(config.ppr), *config.ppr_sweep.variants)):
+            self.depends_on = (*self.depends_on, "relation_weights")
+
     def base(self) -> Any:
-        return self.config.ppr
+        return self.steps["ppr"].settings()
+
+    def variants(self) -> dict[str, Any]:
+        return {name: self.steps["ppr"].settings(settings) for name, settings in super().variants().items()}
 
     def sweep(self) -> SweepConfig:
         return self.config.ppr_sweep

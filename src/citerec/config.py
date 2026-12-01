@@ -107,7 +107,22 @@ class PprConfig:
     seed: int = 0
     # "auto" uses CUDA when there is a GPU, else the CPU
     device: str = "auto"
-    relations: dict[str, float] = field(default_factory=lambda: dict(DEFAULT_RELATIONS))
+    # Relation weights, or "learned" for the ones relation_weights fits on the train split
+    relations: dict[str, float] | str = field(default_factory=lambda: dict(DEFAULT_RELATIONS))
+
+
+@dataclass(frozen=True)
+class RelationWeightsConfig:
+    # Train papers per year to fit on
+    queries_per_year: int = 20
+    # Each trial is scored by this metric, and a change is kept only if it gains at least min_gain
+    metric: str = "recall@30"
+    min_gain: float = 0.001
+    # Passes over the relations, each trying every factor on one weight at a time
+    rounds: int = 1
+    factors: tuple[float, ...] = (0.0, 0.5, 2.0)
+    # PageRank settings while fitting, over the rest of [ppr]
+    fixed: dict[str, Any] = field(default_factory=lambda: {"walks": 0, "r_max": 1e-5})
 
 
 @dataclass(frozen=True)
@@ -177,6 +192,7 @@ class Config:
     walk: WalkConfig = field(default_factory=WalkConfig)
     seed_refs: SeedRefsConfig = field(default_factory=SeedRefsConfig)
     ppr: PprConfig = field(default_factory=PprConfig)
+    relation_weights: RelationWeightsConfig = field(default_factory=RelationWeightsConfig)
     evaluation: EvaluationConfig = field(default_factory=EvaluationConfig)
     graph_coverage: GraphCoverageConfig = field(default_factory=GraphCoverageConfig)
     verify: VerifyConfig = field(default_factory=VerifyConfig)
@@ -202,6 +218,7 @@ class Config:
             walk=WalkConfig(**section(raw, "walk")),
             seed_refs=SeedRefsConfig(**section(raw, "seed_refs")),
             ppr=PprConfig(**section(raw, "ppr")),
+            relation_weights=RelationWeightsConfig(**section(raw, "relation_weights")),
             evaluation=EvaluationConfig(**section(raw, "evaluation")),
             graph_coverage=GraphCoverageConfig(**section(raw, "graph_coverage")),
             verify=VerifyConfig(**section(raw, "verify")),

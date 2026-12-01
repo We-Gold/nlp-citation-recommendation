@@ -37,6 +37,16 @@ make ppr_sweep SPLIT=tune SLURM=1           # compare the [[ppr_sweep.variants]]
 
 `ppr` ranks works by personalized PageRank, starting from the top `seeds` RRF results weighted by their RRF scores. From a work, a walk stops with probability `alpha`, or else follows a relation chosen by its weight in `[ppr.relations]` to a uniformly chosen linked work. Following the FORA algorithm, forward push first spreads the mass exactly until each node's leftover is below `r_max` times its link count; then about `walks` random walks estimate where the leftover ends up (`walks = 0` ranks by the pushed mass alone). Only works published before the query are reachable: every list of linked works is stored oldest first, so the visible ones are found by binary search. It runs in PyTorch on the GPU when there is one (`device = "auto"`), so `ppr`, `ppr_sweep`, `baseline_eval` and `verify` request a GPU on Slurm. See [plan.md](plan.md) for the phases still to come.
 
+### Learned relation weights
+
+```bash
+make relation_weights SLURM=1               # learn the weights on train papers, on a GPU
+```
+
+`relation_weights` fits `[ppr.relations]` on the first `queries_per_year` train papers of each year (never tune or test). Each relation's weight starts at how often one step from a seed through it lands on a true citation. Then, one relation at a time, it tries each of `factors` on that weight (0 drops the relation) and keeps the best if it raises `metric` by at least `min_gain`. Settings live in `[relation_weights]`; while fitting, PageRank uses `fixed` over the rest of `[ppr]`. It writes `relation_weights/weights.json` (hit rates, starting and learned weights, and their scores) and `history.csv` (every trial), which together show how much each kind of link matters.
+
+Set `relations = "learned"` in `[ppr]`, or in a sweep variant, to use the learned weights. Steps that need them learn them first, so `make ppr_sweep SPLIT=tune SLURM=1` with the `learned` variant runs `relation_weights` and then compares learned weights against hand-set ones on tune.
+
 ## Query sets
 
 Evaluation papers come from one shuffled order per year, split into `test` (20 per year, the reported numbers), `tune` (20 per year, for choosing settings) and `train` (100 per year, for learned models). The sets never overlap. Add `SPLIT=tune` or `SPLIT=train` to any evaluation target to run on another set. Its outputs go to `<step>-<split>/` and its log to `logs/<step>-<split>.log`; test keeps the plain names.

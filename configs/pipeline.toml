@@ -84,6 +84,17 @@ topic = 0.05
 institution = 0.03
 funder = 0.02
 
+# Learn [ppr.relations] on train papers (used with relations = "learned"): start each weight at how often
+# one step from a seed through that relation lands on a true citation, then try each factor on one weight
+# at a time, keeping the best if it raises the metric by at least min_gain
+[relation_weights]
+queries_per_year = 20
+metric = "recall@30"
+min_gain = 0.001
+rounds = 1
+factors = [0.0, 0.5, 2.0]
+fixed = { walks = 0, r_max = 1e-5 }
+
 [evaluation]
 year_start = 2000
 year_end = 2025
@@ -239,3 +250,7 @@ seed_degree = 0.75
 name = "self-0.05-degree-0.5"
 seed_mass = 0.05
 seed_degree = 0.5
+
+[[ppr_sweep.variants]]
+name = "learned"
+relations = "learned"
