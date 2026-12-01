@@ -58,7 +58,7 @@ seeds = 50
 self_vote = 1.0
 normalize = 0.0
 references_of_references = 0.0
-cocitation = 0.0
+cocitation = 1.0
 
 [ppr]
 seeds = 50
@@ -71,10 +71,10 @@ seed_mass = 0.0
 seed = 0
 device = "auto"
 # Chance of following each relation out of a work, renormalized over the ones it has visible links through:
-# "learned" fits them on train papers (relation_weights), or set a [ppr.relations] table to replace the
-# defaults entirely, listing every relation PageRank should use. Round 2's hand-set best was
-# { cites = 0.45, cited_by = 0.2, related = 0.15, keyword = 0.1, topic = 0.05, institution = 0.03, funder = 0.02 }
-relations = "learned"
+# "learned" fits them on train papers (relation_weights) and also replaces seed_mass, seed_degree and alpha,
+# or set a [ppr.relations] table to replace the defaults entirely, listing every relation PageRank should use.
+# For now, round 2's hand-set best: 0.217 recall@30 on tune at these settings.
+relations = { cites = 0.45, cited_by = 0.2, related = 0.15, author = 0.0, keyword = 0.1, venue = 0.0, topic = 0.05, institution = 0.03, funder = 0.02 }
 
 # Learn [ppr.relations] and the seed settings on train papers (used with relations = "learned"): start each
 # weight at how often one step from a seed through that relation lands on a true citation, then try each
@@ -212,10 +212,7 @@ cocitation = 0.3
 # [ppr_sweep.fixed] can set cheaper settings for every variant (such as walks = 0, r_max = 1e-5), but in
 # round 3 those cost round 2's best 0.015 recall@30 (0.217 -> 0.202), so round 4 runs at full settings.
 
-# Round 4: [ppr] uses the learned weights and settings; compare them with round 2's hand-set best
+# Round 4: [ppr] holds round 2's hand-set best; compare it with the learned weights and settings
 [[ppr_sweep.variants]]
-name = "hand-set"
-seed_mass = 0.0
-seed_degree = 1.0
-alpha = 0.2
-relations = { cites = 0.45, cited_by = 0.2, related = 0.15, author = 0.0, keyword = 0.1, venue = 0.0, topic = 0.05, institution = 0.03, funder = 0.02 }
+name = "learned"
+relations = "learned"

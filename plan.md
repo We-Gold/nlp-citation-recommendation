@@ -60,8 +60,9 @@ topics, keywords and funders), personalized to the top RRF seeds weighted by the
      0.085 vs 0.068, ndcg 0.194 vs 0.164, recall@500 0.52 vs 0.41). seed_mass 0.05–0.1 adds under 0.007 and
      γ = 0.75 under 0.002; γ = 0.5 trades recall for map again. But the cheap settings cost the base 0.015
      recall@30 (0.217 at full settings in round 2), unlike plain PageRank in round 1, so they're dropped.
-   - Round 4: `[ppr]` uses the learned weights and settings (phase 4 now also learns seed_mass, γ and
-     alpha); at full settings, compare them with round 2's hand-set best.
+   - Round 4: at full settings, compare round 2's hand-set best (in `[ppr]`, so test can run while
+     learning does) with the learned weights and settings (phase 4 now also learns seed_mass, γ and alpha).
+     If learned wins on tune, set `relations = "learned"` in `[ppr]` and run test again.
 4. **Learned relation weights.** A `relation_weights` step on the `train` split: start each relation's
    weight at how often one step from a seed through it lands on a true citation, then adjust one weight
    at a time (coordinate ascent on recall@30), keeping changes that help. Then do the same for the seed
