@@ -85,6 +85,9 @@ topics, keywords and funders), personalized to the top RRF seeds weighted by the
      map@30 0.123 (0.118), ndcg@30 0.258 (0.249), recall@100 0.419 (0.391), recall@500 0.601 (0.557 for
      PPR), and the best long-tail recall@30 (0.171). Feature gain is mostly seed_refs' rank, then
      SPECTER2 similarity and prior citations; PPR's rank adds little.
+   - Test results with learned PPR (final): PPR recall@30 0.217 (hand-set 0.209), map@30 0.082 (0.074),
+     ndcg@30 0.197 (0.183), long-tail recall@30 0.147 (0.122), recall@500 0.545 (0.557). The reranker is
+     unchanged within noise: recall@30 0.268, map@30 0.121, ndcg@30 0.257, recall@500 0.595.
 
 ## Not doing
 
