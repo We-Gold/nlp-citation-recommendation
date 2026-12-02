@@ -63,6 +63,10 @@ topics, keywords and funders), personalized to the top RRF seeds weighted by the
    - Round 4: at full settings, compare round 2's hand-set best (in `[ppr]`, so test can run while
      learning does) with the learned weights and settings (phase 4 now also learns seed_mass, γ and alpha).
      If learned wins on tune, set `relations = "learned"` in `[ppr]` and run test again.
+   - Round 4 results: learned wins at the top (recall@30 0.229 vs 0.217, map 0.090 vs 0.079, ndcg 0.202 vs
+     0.185) with a little less depth (recall@500 0.532 vs 0.540). On train it went 0.188 → 0.235. Learned:
+     cites 0.65, related 0.16, author 0.09, keyword 0.04, funder 0.03, venue 0.02, institution 0.01, topic
+     0.004, cited_by 0 (dropped); seed_mass 0.1, seed_degree 1, alpha 0.3.
 4. **Learned relation weights.** A `relation_weights` step on the `train` split: start each relation's
    weight at how often one step from a seed through it lands on a true citation, then adjust one weight
    at a time (coordinate ascent on recall@30), keeping changes that help. Then do the same for the seed
@@ -77,6 +81,10 @@ topics, keywords and funders), personalized to the top RRF seeds weighted by the
    them with LightGBM LambdaMART trained on train papers. Features: each method's rank, SPECTER2 similarity,
    citations before the query, age. Like Liu et al. (CIKM 2014), it combines text and graph feedback with
    learning-to-rank, so seed_refs and PPR become inputs instead of competitors.
+   - Test results (with hand-set PPR): the best method on every metric. recall@30 0.268 (seed_refs 0.258),
+     map@30 0.123 (0.118), ndcg@30 0.258 (0.249), recall@100 0.419 (0.391), recall@500 0.601 (0.557 for
+     PPR), and the best long-tail recall@30 (0.171). Feature gain is mostly seed_refs' rank, then
+     SPECTER2 similarity and prior citations; PPR's rank adds little.
 
 ## Not doing
 
