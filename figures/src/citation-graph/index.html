@@ -1,0 +1,166 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Citation Graph</title>
+<link rel="stylesheet" href="../../theme.css">
+<style>
+  :root {
+    --bg: #ffffff;
+    --ink: #1f2328;
+    --line: #8c959f;
+    --work-bg: #ffebe9;
+    --work-border: #cf222e;
+    --entity-bg: #f6f8fa;
+    --entity-border: #d0d7de;
+    --label: #57606a;
+  }
+
+  * { box-sizing: border-box; }
+  .graph {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+  }
+
+  .node {
+    padding: 10px 14px;
+    border: 2px solid var(--entity-border);
+    border-radius: 8px;
+    background: var(--entity-bg);
+    font-weight: 600;
+    font-size: 14px;
+    text-align: center;
+    white-space: nowrap;
+  }
+  .entities .node { width: 120px; }
+  .node.work {
+    position: relative;
+    padding: 18px 40px;
+    border-color: var(--work-border);
+    background: var(--work-bg);
+    font-size: 18px;
+  }
+
+  .label {
+    color: var(--label);
+    font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+    font-size: 12px;
+    white-space: nowrap;
+  }
+
+  /* Entity column, each row an entity and its edge feeding one vertical bus */
+  .entities { display: flex; flex-direction: column; }
+  .branch {
+    position: relative;
+    display: flex;
+    align-items: center;
+    padding: 10px 0;
+  }
+  .branch::after {
+    content: "";
+    position: absolute;
+    top: 0;
+    bottom: 0;
+    right: 0;
+    border-right: 2px solid var(--line);
+  }
+  .branch:first-child::after { top: 50%; }
+  .branch:last-child::after { bottom: 50%; }
+
+  /* Horizontal edge with an arrowhead pointing back at the entity */
+  .edge {
+    position: relative;
+    width: 150px;
+    height: 2px;
+    margin-left: 5px;
+    background: var(--line);
+  }
+  .edge::before {
+    content: "";
+    position: absolute;
+    left: 0;
+    top: -5px;
+    border: 6px solid transparent;
+    border-right-color: var(--line);
+    border-left: none;
+  }
+  .edge .label {
+    position: absolute;
+    bottom: 6px;
+    left: 55%;
+    transform: translateX(-50%);
+  }
+
+  /* Trunk from the bus to Work, with an arrowhead into Work */
+  .trunk {
+    position: relative;
+    width: 40px;
+    height: 2px;
+    margin-right: 5px;
+    background: var(--line);
+  }
+  .trunk::after {
+    content: "";
+    position: absolute;
+    right: 0;
+    top: -5px;
+    border: 6px solid transparent;
+    border-left-color: var(--line);
+    border-right: none;
+  }
+
+  /* Self loop for Cites, below Work */
+  .loop {
+    position: absolute;
+    top: calc(100% + 10px);
+    left: 25%;
+    right: 25%;
+    height: 40px;
+    border: 2px solid var(--line);
+    border-top: none;
+    border-radius: 0 0 18px 18px;
+  }
+  .loop::before,
+  .loop::after {
+    content: "";
+    position: absolute;
+    top: -6px;
+    border: 6px solid transparent;
+    border-bottom-color: var(--line);
+    border-top: none;
+    margin: 0 2px;
+  }
+  .loop::before { left: -7px; }
+  .loop::after { right: -7px; }
+  .loop .label {
+    position: absolute;
+    top: calc(100% + 6px);
+    left: 50%;
+    transform: translateX(-50%);
+  }
+  [data-figure] { padding: 16px; }
+</style>
+</head>
+<body>
+<main data-figure data-width="480" data-height="auto">
+<div class="graph">
+    <div class="entities">
+      <div class="branch"><div class="node">Author</div><div class="edge"><span class="label">WrittenBy</span></div></div>
+      <div class="branch"><div class="node">Institution</div><div class="edge"><span class="label">AffiliatedWith</span></div></div>
+      <div class="branch"><div class="node">Venue</div><div class="edge"><span class="label">PublishedIn</span></div></div>
+      <div class="branch"><div class="node">Topic</div><div class="edge"><span class="label">HasTopic</span></div></div>
+      <div class="branch"><div class="node">Keyword</div><div class="edge"><span class="label">HasKeyword</span></div></div>
+      <div class="branch"><div class="node">Funder</div><div class="edge"><span class="label">FundedBy</span></div></div>
+    </div>
+    <div class="trunk"></div>
+    <div class="work-wrap">
+      <div class="node work">
+        Work
+        <div class="loop"><span class="label">Cites</span></div>
+      </div>
+    </div>
+  </div>
+</main>
+</body>
+</html>

@@ -1,0 +1,142 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Retrieval and Fusion</title>
+<link rel="stylesheet" href="../../theme.css">
+<style>
+  :root { --bg: #ffffff; --ink: #1f2328; --red: #cf222e; --mid: #57606a; }
+  * { box-sizing: border-box; }
+  svg { display: block; width: 100%; height: auto; }
+  text { font-size: 15px; fill: var(--ink); }
+  .sentence { font-size: 16px; }
+  .head { font-size: 15px; font-weight: 600; }
+  .rank { font-size: 13px; fill: var(--mid); }
+  .mono { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 14px; }
+  .mono-small { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 13px; fill: var(--mid); }
+  .bar-label { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 12px; font-weight: 600; }
+  .seed-label { font-weight: 700; fill: var(--red); }
+  [data-figure] { padding: 16px; }
+</style>
+</head>
+<body>
+<main data-figure data-width="1170" data-height="auto">
+<svg viewBox="-4 -4 1138 482" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Left: a sentence is lowercased and tokenized for BM25 and SPECTER2. Right: each retriever's ranking is fused by reciprocal rank into walk seeds">
+<defs>
+  <marker id="arrow-red" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+    <path d="M 0 0 L 10 5 L 0 10 z" fill="#cf222e" fill-opacity="0.7"/>
+  </marker>
+  <marker id="arrow-gray" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+    <path d="M 0 0 L 10 5 L 0 10 z" fill="#8c959f"/>
+  </marker>
+</defs>
+<text x="540" y="15" class="head" text-anchor="start">BM25</text>
+<rect x="540" y="30" width="250" height="30" rx="5" fill="#f6f8fa"/>
+<text x="552" y="50" class="rank" text-anchor="start">1</text>
+<text x="576" y="50" class="" text-anchor="start">Work A</text>
+<text x="778" y="50" class="mono-small" text-anchor="end">1/61</text>
+<rect x="540" y="68" width="250" height="30" rx="5" fill="#f6f8fa"/>
+<text x="552" y="88" class="rank" text-anchor="start">2</text>
+<text x="576" y="88" class="" text-anchor="start">Work B</text>
+<text x="778" y="88" class="mono-small" text-anchor="end">1/62</text>
+<rect x="540" y="106" width="250" height="30" rx="5" fill="#f6f8fa"/>
+<text x="552" y="126" class="rank" text-anchor="start">3</text>
+<text x="576" y="126" class="" text-anchor="start">Work C</text>
+<text x="778" y="126" class="mono-small" text-anchor="end">1/63</text>
+<rect x="540" y="144" width="250" height="30" rx="5" fill="#f6f8fa"/>
+<text x="552" y="164" class="rank" text-anchor="start">4</text>
+<text x="576" y="164" class="" text-anchor="start">Work D</text>
+<text x="778" y="164" class="mono-small" text-anchor="end">1/64</text>
+<text x="850" y="15" class="head" text-anchor="start">SPECTER2</text>
+<rect x="850" y="30" width="250" height="30" rx="5" fill="#f6f8fa"/>
+<text x="862" y="50" class="rank" text-anchor="start">1</text>
+<text x="886" y="50" class="" text-anchor="start">Work C</text>
+<text x="1088" y="50" class="mono-small" text-anchor="end">1/61</text>
+<rect x="850" y="68" width="250" height="30" rx="5" fill="#f6f8fa"/>
+<text x="862" y="88" class="rank" text-anchor="start">2</text>
+<text x="886" y="88" class="" text-anchor="start">Work A</text>
+<text x="1088" y="88" class="mono-small" text-anchor="end">1/62</text>
+<rect x="850" y="106" width="250" height="30" rx="5" fill="#f6f8fa"/>
+<text x="862" y="126" class="rank" text-anchor="start">3</text>
+<text x="886" y="126" class="" text-anchor="start">Work E</text>
+<text x="1088" y="126" class="mono-small" text-anchor="end">1/63</text>
+<rect x="850" y="144" width="250" height="30" rx="5" fill="#f6f8fa"/>
+<text x="862" y="164" class="rank" text-anchor="start">4</text>
+<text x="886" y="164" class="" text-anchor="start">Work F</text>
+<text x="1088" y="164" class="mono-small" text-anchor="end">1/64</text>
+<path d="M 790 45.0 C 820.0 45.0, 820.0 83.0, 850 83.0" fill="none" stroke="#1f2328" stroke-width="1.6"/>
+<path d="M 790 121.0 C 820.0 121.0, 820.0 45.0, 850 45.0" fill="none" stroke="#1f2328" stroke-width="1.6"/>
+<text x="630" y="274" class="seed-label" text-anchor="start">Work A</text>
+<rect x="700.0" y="257" width="70.1" height="24" rx="3" fill="#cf222e" fill-opacity="1.0"/>
+<text x="735.1" y="274" style="fill: #ffffff" class="bar-label" text-anchor="middle">1/61</text>
+<rect x="772.1" y="257" width="69.0" height="24" rx="3" fill="#cf222e" fill-opacity="0.45"/>
+<text x="806.6" y="274" style="fill: #cf222e" class="bar-label" text-anchor="middle">1/62</text>
+<text x="630" y="312" class="seed-label" text-anchor="start">Work C</text>
+<rect x="700.0" y="295" width="67.8" height="24" rx="3" fill="#cf222e" fill-opacity="1.0"/>
+<text x="733.9" y="312" style="fill: #ffffff" class="bar-label" text-anchor="middle">1/63</text>
+<rect x="769.8" y="295" width="70.1" height="24" rx="3" fill="#cf222e" fill-opacity="0.45"/>
+<text x="804.9" y="312" style="fill: #cf222e" class="bar-label" text-anchor="middle">1/61</text>
+<text x="630" y="350" class="seed-label" text-anchor="start">Work B</text>
+<rect x="700.0" y="333" width="69.0" height="24" rx="3" fill="#cf222e" fill-opacity="1.0"/>
+<text x="734.5" y="350" style="fill: #ffffff" class="bar-label" text-anchor="middle">1/62</text>
+<text x="630" y="388" class="" text-anchor="start">Work E</text>
+<rect x="700.0" y="371" width="67.8" height="24" rx="3" fill="#8c959f" fill-opacity="0.45"/>
+<text x="733.9" y="388" style="fill: #57606a" class="bar-label" text-anchor="middle">1/63</text>
+<text x="630" y="426" class="" text-anchor="start">Work D</text>
+<rect x="700.0" y="409" width="66.8" height="24" rx="3" fill="#8c959f" fill-opacity="1.0"/>
+<text x="733.4" y="426" style="fill: #ffffff" class="bar-label" text-anchor="middle">1/64</text>
+<text x="630" y="464" class="" text-anchor="start">Work F</text>
+<rect x="700.0" y="447" width="66.8" height="24" rx="3" fill="#8c959f" fill-opacity="0.45"/>
+<text x="733.4" y="464" style="fill: #57606a" class="bar-label" text-anchor="middle">1/64</text>
+<path d="M 540 45.0 C 514 45.0, 514 269, 588 269 L 618 269" fill="none" stroke="#cf222e" stroke-opacity="0.6" stroke-width="1.4" marker-end="url(#arrow-red)"/>
+<path d="M 540 83.0 C 514 83.0, 514 345, 588 345 L 618 345" fill="none" stroke="#cf222e" stroke-opacity="0.6" stroke-width="1.4" marker-end="url(#arrow-red)"/>
+<path d="M 540 121.0 C 514 121.0, 514 307, 588 307 L 618 307" fill="none" stroke="#cf222e" stroke-opacity="0.6" stroke-width="1.4" marker-end="url(#arrow-red)"/>
+<path d="M 540 159.0 C 514 159.0, 514 421, 588 421 L 618 421" fill="none" stroke="#8c959f" stroke-opacity="0.5" stroke-width="1.4" marker-end="url(#arrow-gray)"/>
+<path d="M 1100 45.0 C 1126 45.0, 1126 307, 881.9724173822535 307 L 851.9724173822535 307" fill="none" stroke="#cf222e" stroke-opacity="0.6" stroke-width="1.4" marker-end="url(#arrow-red)"/>
+<path d="M 1100 83.0 C 1126 83.0, 1126 269, 883.0988894764675 269 L 853.0988894764675 269" fill="none" stroke="#cf222e" stroke-opacity="0.6" stroke-width="1.4" marker-end="url(#arrow-red)"/>
+<path d="M 1100 121.0 C 1126 121.0, 1126 383, 809.8412698412699 383 L 779.8412698412699 383" fill="none" stroke="#8c959f" stroke-opacity="0.5" stroke-width="1.4" marker-end="url(#arrow-gray)"/>
+<path d="M 1100 159.0 C 1126 159.0, 1126 459, 808.75 459 L 778.75 459" fill="none" stroke="#8c959f" stroke-opacity="0.5" stroke-width="1.4" marker-end="url(#arrow-gray)"/>
+<rect x="0" y="70.0" width="430" height="46" rx="8" fill="#f6f8fa"/>
+<text x="215.0" y="99.0" class="sentence" text-anchor="middle">Partisan gerrymandering reduces electoral competition.</text>
+<path d="M 215.0 116.0 C 215.0 131.0, 215.0 131.0, 215.0 146.0" fill="none" stroke="#8c959f" stroke-width="1.4"/>
+<rect x="0" y="146.0" width="430" height="46" rx="8" fill="#f6f8fa"/>
+<text x="215.0" y="175.0" class="sentence" text-anchor="middle">partisan gerrymandering reduces electoral competition</text>
+<path d="M 215.0 192.0 C 215.0 213.0, 100.0 213.0, 100.0 234.0" fill="none" stroke="#8c959f" stroke-width="1.4"/>
+<path d="M 215.0 192.0 C 215.0 213.0, 330.0 213.0, 330.0 234.0" fill="none" stroke="#8c959f" stroke-width="1.4"/>
+<text x="0" y="256.0" class="head" text-anchor="start">BM25</text>
+<rect x="0.0" y="270.0" width="80.8" height="26" rx="5" fill="#f6f8fa"/>
+<text x="40.4" y="288.0" class="mono" style="fill: #1f2328" text-anchor="middle">partisan</text>
+<rect x="86.8" y="270.0" width="89.4" height="26" rx="5" fill="#ffebe9"/>
+<text x="131.5" y="288.0" class="mono" style="fill: #cf222e" text-anchor="middle">gerrymand</text>
+<rect x="0.0" y="306.0" width="55.0" height="26" rx="5" fill="#ffebe9"/>
+<text x="27.5" y="324.0" class="mono" style="fill: #cf222e" text-anchor="middle">reduc</text>
+<rect x="61.0" y="306.0" width="72.2" height="26" rx="5" fill="#ffebe9"/>
+<text x="97.1" y="324.0" class="mono" style="fill: #cf222e" text-anchor="middle">elector</text>
+<rect x="0.0" y="342.0" width="80.8" height="26" rx="5" fill="#ffebe9"/>
+<text x="40.4" y="360.0" class="mono" style="fill: #cf222e" text-anchor="middle">competit</text>
+<text x="230.0" y="256.0" class="head" text-anchor="start">SPECTER2</text>
+<rect x="230.0" y="270.0" width="55.0" height="26" rx="5" fill="#ffebe9"/>
+<text x="257.5" y="288.0" class="mono" style="fill: #cf222e" text-anchor="middle">parti</text>
+<rect x="291.0" y="270.0" width="55.0" height="26" rx="5" fill="#ffebe9"/>
+<text x="318.5" y="288.0" class="mono" style="fill: #cf222e" text-anchor="middle">##san</text>
+<rect x="352.0" y="270.0" width="37.8" height="26" rx="5" fill="#ffebe9"/>
+<text x="370.9" y="288.0" class="mono" style="fill: #cf222e" text-anchor="middle">ger</text>
+<rect x="230.0" y="306.0" width="46.4" height="26" rx="5" fill="#ffebe9"/>
+<text x="253.2" y="324.0" class="mono" style="fill: #cf222e" text-anchor="middle">##ry</text>
+<rect x="282.4" y="306.0" width="63.6" height="26" rx="5" fill="#ffebe9"/>
+<text x="314.2" y="324.0" class="mono" style="fill: #cf222e" text-anchor="middle">##mand</text>
+<rect x="352.0" y="306.0" width="72.2" height="26" rx="5" fill="#ffebe9"/>
+<text x="388.1" y="324.0" class="mono" style="fill: #cf222e" text-anchor="middle">##ering</text>
+<rect x="230.0" y="342.0" width="72.2" height="26" rx="5" fill="#f6f8fa"/>
+<text x="266.1" y="360.0" class="mono" style="fill: #1f2328" text-anchor="middle">reduces</text>
+<rect x="308.2" y="342.0" width="55.0" height="26" rx="5" fill="#ffebe9"/>
+<text x="335.7" y="360.0" class="mono" style="fill: #cf222e" text-anchor="middle">elect</text>
+<rect x="230.0" y="378.0" width="63.6" height="26" rx="5" fill="#ffebe9"/>
+<text x="261.8" y="396.0" class="mono" style="fill: #cf222e" text-anchor="middle">##oral</text>
+<rect x="299.6" y="378.0" width="106.6" height="26" rx="5" fill="#f6f8fa"/>
+<text x="352.9" y="396.0" class="mono" style="fill: #1f2328" text-anchor="middle">competition</text>
+<line x1="470" y1="0" x2="470" y2="474" stroke="#d0d7de" stroke-width="1"/>
+</svg>
+</main>
+</body>
+</html>
