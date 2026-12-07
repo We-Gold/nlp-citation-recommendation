@@ -231,18 +231,26 @@ class Specter2Retriever(Retriever):
             rankings.append(self.work_ids.take(pa.array(found)).to_pylist())
         return rankings
 
+    def rows(self, work_ids: list[str]) -> np.ndarray:
+        """Find each work's row in the corpus, which every work must be in."""
+
+        ids = pa.array(work_ids, type=pa.string())
+        rows = pc.index_in(ids, value_set=self.work_ids)
+        if rows.null_count:
+            missing = pc.filter(ids, pc.is_null(rows)).to_pylist()
+            raise ValueError(f"Works missing from the embeddings: {missing[:5]}")
+        return rows.to_numpy().astype(np.int64)
+
+    def embeddings(self, rows: np.ndarray) -> np.ndarray:
+        """Load stored embeddings as unit-length float vectors."""
+
+        vectors = dequantize(self.codes[rows], self.calibration)
+        return vectors / np.linalg.norm(vectors, axis=1, keepdims=True)
+
     def _query_weights(self, queries: list[Query]) -> np.ndarray:
         """Build one scoring column per query from its stored embedding."""
 
-        # Look up each query's row in the corpus
-        query_ids = pa.array([query.work_id for query in queries])
-        rows = pc.index_in(query_ids, value_set=self.work_ids)
-        if rows.null_count:
-            missing = pc.filter(query_ids, pc.is_null(rows)).to_pylist()
-            raise ValueError(f"Queries missing from the embeddings: {missing[:5]}")
-
-        vectors = dequantize(self.codes[rows.to_numpy()], self.calibration)
-        vectors /= np.linalg.norm(vectors, axis=1, keepdims=True)
+        vectors = self.embeddings(self.rows([query.work_id for query in queries]))
 
         # Fold the int8 scale into the query vectors
         return (vectors * self.calibration["scale"]).T.astype(np.float32)

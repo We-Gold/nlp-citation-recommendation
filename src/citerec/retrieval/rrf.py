@@ -1,11 +1,11 @@
 from citerec.retrieval.base import Query, Retriever
 
 #sort works by the fused score and break ties by work_id
-def top_works(scores: dict[str, float], depth: int) -> list[str]:
+def top_works(scores: dict[str, float], depth: int) -> list[tuple[str, float]]:
 
     ranked = list(scores)
     ranked.sort(key=lambda work_id: (-scores[work_id], work_id))
-    return ranked[:depth]
+    return [(work_id, scores[work_id]) for work_id in ranked[:depth]]
 
 
 class RrfRetriever(Retriever):
@@ -18,6 +18,10 @@ class RrfRetriever(Retriever):
         self.candidate_depth = candidate_depth
 
     def search(self, queries: list[Query], depth: int) -> list[list[str]]:
+        return [[work_id for work_id, _score in ranking] for ranking in self.search_scored(queries, depth)]
+
+    # Same as search, but keeps each work's fused score
+    def search_scored(self, queries: list[Query], depth: int) -> list[list[tuple[str, float]]]:
         # Search the whole batch with each source
         source_rankings = []
         for source in self.sources:

@@ -27,12 +27,210 @@ k = 60
 sources = ["bm25", "specter2"]
 candidate_depth = 1000
 
+[graph]
+threads = 8
+
+[walk]
+seeds = 50
+walks = 4000
+restart = 0.15
+max_steps = 40
+temperature = 0.1
+max_tries = 16
+seed = 0
+relevance = 0.0
+
+# Chance of following each relation out of a work, renormalized over the ones it has.
+# This table replaces the defaults entirely, so list every relation the walk should use.
+[walk.relations]
+cites = 0.30
+cited_by = 0.15
+related = 0.15
+author = 0.15
+keyword = 0.10
+venue = 0.05
+topic = 0.05
+institution = 0.03
+funder = 0.02
+
+[seed_refs]
+seeds = 50
+self_vote = 1.0
+normalize = 0.0
+references_of_references = 0.0
+cocitation = 1.0
+
+[ppr]
+seeds = 50
+alpha = 0.2
+r_max = 1e-6
+walks = 10000
+max_steps = 40
+seed_degree = 1.0
+seed_mass = 0.0
+seed = 0
+device = "auto"
+# Chance of following each relation out of a work, renormalized over the ones it has visible links through:
+# "learned" fits them on train papers (relation_weights) and also replaces seed_mass, seed_degree and alpha,
+# or set a [ppr.relations] table to replace the defaults entirely, listing every relation PageRank should use.
+# Learned won round 4 on tune: 0.229 recall@30 against 0.217 for round 2's hand-set best,
+# { cites = 0.45, cited_by = 0.2, related = 0.15, author = 0.0, keyword = 0.1, venue = 0.0, topic = 0.05, institution = 0.03, funder = 0.02 }
+relations = "learned"
+
+# Learn [ppr.relations] and the seed settings on train papers (used with relations = "learned"): start each
+# weight at how often one step from a seed through that relation lands on a true citation, then try each
+# factor on one weight at a time, then each value of one setting at a time, keeping the best change if it
+# raises the metric by at least min_gain. The learned settings replace those in [ppr].
+[relation_weights]
+queries_per_year = 20
+metric = "recall@30"
+min_gain = 0.001
+rounds = 1
+factors = [0.0, 0.5, 2.0]
+settings = { seed_mass = [0.0, 0.05, 0.1, 0.25, 0.5], seed_degree = [0.0, 0.5, 0.75, 1.0], alpha = [0.1, 0.2, 0.3] }
+fixed = { walks = 0, r_max = 1e-5 }
+
+# LambdaMART reranker over the pooled candidates of ppr (top pool_depth), seed_refs (top pool_depth)
+# and RRF (top rrf_depth), trained on the first queries_per_year train papers of each year
+[rerank]
+queries_per_year = 40
+pool_depth = 500
+rrf_depth = 100
+holdout_every = 5
+learning_rate = 0.05
+num_leaves = 31
+min_data_in_leaf = 50
+rounds = 1000
+early_stopping = 50
+seed = 0
+
 [evaluation]
 year_start = 2000
 year_end = 2025
-per_year = 20
+# Papers per year in each query set, drawn from one shuffled order: test first, then the rest in order
+splits = { test = 20, tune = 20, train = 100 }
 min_relevant = 5
 seed = 0
-methods = ["bm25", "specter2", "rrf"]
-metrics = ["recall@30", "precision@15", "map@30", "ndcg@30"]
+methods = ["most_cited", "bm25", "specter2", "rrf", "seed_refs", "walk", "ppr", "rerank"]
+metrics = ["recall@30", "precision@15", "map@30", "ndcg@30", "recall@100", "recall@500"]
 batch_size = 64
+
+[graph_coverage]
+seed_methods = ["bm25", "specter2"]
+seed_depth = 20
+max_hops = 3
+# Combine references, cited_by, authors and venue with "+"; one hop through an author or venue
+# means work -> shared author/venue -> another work
+relations = [
+    "references",
+    "cited_by",
+    "references+cited_by",
+    "authors",
+    "references+authors",
+    "references+cited_by+authors",
+    "venue",
+]
+max_nodes = 500000
+
+[verify]
+reference = "rrf"
+depth = 30
+resamples = 10000
+seed = 0
+long_tail = 0.5
+walk_seeds = [1, 2]
+
+# Walk settings to compare on the tune split; each variant overrides [walk], merging any relations
+[[walk_sweep.variants]]
+name = "restart-0.3"
+restart = 0.3
+
+[[walk_sweep.variants]]
+name = "restart-0.5"
+restart = 0.5
+
+[[walk_sweep.variants]]
+name = "no-venue"
+relations = { venue = 0.0 }
+
+[[walk_sweep.variants]]
+name = "no-topic"
+relations = { topic = 0.0 }
+
+[[walk_sweep.variants]]
+name = "no-keyword"
+relations = { keyword = 0.0 }
+
+[[walk_sweep.variants]]
+name = "no-institution"
+relations = { institution = 0.0 }
+
+[[walk_sweep.variants]]
+name = "citations-heavy"
+relations = { cites = 0.45, cited_by = 0.2, venue = 0.0 }
+
+[[walk_sweep.variants]]
+name = "temperature-0.05"
+temperature = 0.05
+
+[[walk_sweep.variants]]
+name = "relevance-5"
+relevance = 5.0
+
+# seed_refs settings to compare on the tune split; each variant overrides [seed_refs]
+[[seed_refs_sweep.variants]]
+name = "seeds-20"
+seeds = 20
+
+[[seed_refs_sweep.variants]]
+name = "seeds-100"
+seeds = 100
+
+[[seed_refs_sweep.variants]]
+name = "seeds-200"
+seeds = 200
+
+[[seed_refs_sweep.variants]]
+name = "no-self-vote"
+self_vote = 0.0
+
+[[seed_refs_sweep.variants]]
+name = "normalize-0.5"
+normalize = 0.5
+
+[[seed_refs_sweep.variants]]
+name = "normalize-1"
+normalize = 1.0
+
+[[seed_refs_sweep.variants]]
+name = "refs-of-refs-0.1"
+references_of_references = 0.1
+
+[[seed_refs_sweep.variants]]
+name = "refs-of-refs-0.3"
+references_of_references = 0.3
+
+[[seed_refs_sweep.variants]]
+name = "cocitation-0.3"
+cocitation = 0.3
+
+[[seed_refs_sweep.variants]]
+name = "cocitation-1"
+cocitation = 1.0
+
+[[seed_refs_sweep.variants]]
+name = "seeds-100-cocitation-0.3"
+seeds = 100
+cocitation = 0.3
+
+# PageRank settings to compare on the tune split; each variant overrides [ppr], merging any relations.
+# [ppr_sweep.fixed] can set cheaper settings for every variant (such as walks = 0, r_max = 1e-5), but in
+# round 3 those cost round 2's best 0.015 recall@30 (0.217 -> 0.202), so round 4 runs at full settings.
+
+# Round 4 compared learned (now [ppr]) with round 2's hand-set best; this keeps that comparison
+[[ppr_sweep.variants]]
+name = "hand-set"
+seed_mass = 0.0
+seed_degree = 1.0
+alpha = 0.2
+relations = { cites = 0.45, cited_by = 0.2, related = 0.15, author = 0.0, keyword = 0.1, venue = 0.0, topic = 0.05, institution = 0.03, funder = 0.02 }

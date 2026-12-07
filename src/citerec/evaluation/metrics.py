@@ -62,6 +62,15 @@ class AveragePrecision(Metric):
         return total / min(len(relevant), self.depth)
 
 
+class TrecAveragePrecision(AveragePrecision):
+    """Average precision divided by every real citation, as trec_eval does, so it can only grow with depth."""
+
+    label = "trec_map"
+
+    def score(self, ranking: list[str], relevant: frozenset[str]) -> float:
+        return super().score(ranking, relevant) * min(len(relevant), self.depth) / len(relevant)
+
+
 class Ndcg(Metric):
     """Discounted gain of the ranking, relative to a ranking with every real citation first."""
 

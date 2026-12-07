@@ -1,8 +1,9 @@
 from typing import Any
 
-from citerec.pipeline import RetrieverStep
+from citerec.pipeline import RetrieverStep, Step
 from citerec.retrieval.base import Retriever
 from citerec.retrieval.rrf import RrfRetriever
+from citerec.retrieval.specter2 import Specter2Retriever
 
 
 class RrfStep(RetrieverStep):
@@ -37,3 +38,13 @@ class RrfStep(RetrieverStep):
             sources.append(step.retriever())
 
         return RrfRetriever(sources, settings.k, settings.candidate_depth)
+
+
+def load_rrf_with_specter2(steps: dict[str, Step]) -> tuple[RrfRetriever, Specter2Retriever]:
+    """Load RRF and the SPECTER2 embeddings, sharing the copy RRF already loaded instead of loading them twice."""
+
+    rrf = steps["rrf"].retriever()
+    specter2 = next((source for source in rrf.sources if isinstance(source, Specter2Retriever)), None)
+    if specter2 is None:
+        specter2 = steps["specter2"].retriever()
+    return rrf, specter2

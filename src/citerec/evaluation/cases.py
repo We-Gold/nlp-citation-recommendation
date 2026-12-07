@@ -46,12 +46,17 @@ def create_eligible(
     """)
 
 
-def sample_by_year(per_year: int, seed: int) -> str:
-    """Build a query picking the same number of random eligible papers from each year."""
+def sample_by_year(per_year: int, seed: int, offset: int = 0) -> str:
+    """Build a query picking the same number of random eligible papers from each year.
+
+    Papers are taken in one fixed random order per year, skipping the first `offset`, so
+    samples with different offsets never overlap.
+    """
 
     return f"""
         SELECT * FROM eligible
-        QUALIFY row_number() OVER (PARTITION BY year ORDER BY hash(work_id || ':{seed}')) <= {per_year}
+        QUALIFY row_number() OVER (PARTITION BY year ORDER BY hash(work_id || ':{seed}'))
+            BETWEEN {offset + 1} AND {offset + per_year}
     """
 
 
