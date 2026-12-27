@@ -1,5 +1,44 @@
 # nlp-citation-recommendation
-Citation recommendation based on the OpenAlex graph dataset, focused on Sociology and Political Science.
+Citation recommendation based on the OpenAlex graph dataset, focused on Sociology and Political Science. We use 5,853,202 works covering more than 200 years.
+
+See our [Report](docs/NLP_Final_Report.pdf) and [Presentation](https://docs.google.com/presentation/d/1jwWDiaSNRqacUY1h_OdVWwbxvmIyGQus/edit?usp=sharing&rtpof=true&sd=true).
+
+<table>
+  <tr>
+    <td width="50%" align="center" valign="top">
+      <img src="docs/figures/citation-graph.png" width="400" alt="Works link to authors, institutions, venues, topics, keywords and funders, and cite other works">
+      <br>
+      <em>The heterogeneous graph: works cite each other and link to other node types, like authors and institutions.</em>
+    </td>
+    <td width="50%" valign="top">
+      <h3>Example Works</h3>
+      <!-- <br><br> -->
+      <strong>Year:</strong> 1890<br>
+      <strong>Title:</strong> The Right to Privacy<br>
+      <strong>Authors:</strong> Warren &amp; Brandeis<br>
+      <strong>Citations:</strong> 4,092
+      <br><br>
+      <strong>Year:</strong> 2025<br>
+      <strong>Title:</strong> Fighting Climate Change: International Attitudes toward Climate Policies<br>
+      <strong>Authors:</strong> Dechezleprêtre, Fabre, Kruse et al.<br>
+      <strong>Citations:</strong> 224
+    </td>
+  </tr>
+</table>
+
+## Results
+
+| Method | Recall@30 | Recall@100 | Recall@500 | Precision@15 | MAP@10 | MAP@100 | nDCG@10 | nDCG@100 |
+|---|---|---|---|---|---|---|---|---|
+| Most Cited | 0.014 | 0.031 | 0.070 | 0.009 | – | – | – | – |
+| BM25 | 0.074 | 0.127 | 0.214 | 0.050 | 0.025 | 0.032 | 0.082 | 0.100 |
+| SPECTER2 | 0.098 | 0.166 | 0.287 | 0.061 | 0.029 | 0.039 | 0.095 | 0.122 |
+| RRF (BM25 + SPECTER2) | 0.114 | 0.184 | 0.305 | 0.076 | – | – | – | – |
+| Cosine Similarity Random Walk | 0.141 | 0.306 | 0.542 | 0.097 | 0.049 | 0.071 | 0.148 | 0.209 |
+| PPR | 0.217 | 0.362 | 0.545 | 0.134 | 0.056 | 0.094 | 0.177 | 0.253 |
+| PPR + Reranker (LambdaMART) | **0.268** | **0.417** | **0.595** | **0.174** | **0.087** | **0.134** | **0.247** | **0.314** |
+
+See the [report](docs/NLP_Final_Report.pdf) for more details.
 
 ## Turing setup
 
@@ -29,14 +68,26 @@ Builds the heterogeneous graph (works linked by citations, related works, author
 | `ppr` | Approximate personalized PageRank from the RRF seeds over the whole heterogeneous graph (see below) | `[ppr]`, `[ppr.relations]` |
 | `rerank` | LambdaMART reranker over the pooled `ppr`, `seed_refs` and RRF candidates, trained on train papers (see below) | `[rerank]` |
 
+<p align="center">
+  <img src="docs/figures/retrieval-fusion.png" width="800" alt="BM25 and SPECTER2 tokenize the same sentence differently, and their ranked lists merge into one by summed reciprocal rank">
+  <br>
+  <em>Left: how BM25 and SPECTER2 each tokenize a query. Right: RRF merges their rankings by summing reciprocal ranks.</em>
+</p>
+
 ## Personalized PageRank
+
+<p align="center">
+  <img src="docs/figures/walk-method.png" width="700" alt="A graph of works, authors, venues and topics with four seed works, before and after walking">
+  <br>
+  <em>Walks start from the seed works (left), and the works they visit most often rank highest (right).</em>
+</p>
 
 ```bash
 make graph SLURM=1                          # once, on CPU: the graph now stores links oldest first
 make ppr_sweep SPLIT=tune SLURM=1           # compare the [[ppr_sweep.variants]] on a GPU
 ```
 
-`ppr` ranks works by personalized PageRank, starting from the top `seeds` RRF results weighted by their RRF scores. From a work, a walk stops with probability `alpha`, or else follows a relation chosen by its weight in `[ppr.relations]` to a uniformly chosen linked work. Following the FORA algorithm, forward push first spreads the mass exactly until each node's leftover is below `r_max` times its link count; then about `walks` random walks estimate where the leftover ends up (`walks = 0` ranks by the pushed mass alone). Only works published before the query are reachable: every list of linked works is stored oldest first, so the visible ones are found by binary search. It runs in PyTorch on the GPU when there is one (`device = "auto"`), so `ppr`, `ppr_sweep`, `baseline_eval` and `verify` request a GPU on Slurm. See [plan.md](plan.md) for the phases still to come.
+`ppr` ranks works by personalized PageRank, starting from the top `seeds` RRF results weighted by their RRF scores. From a work, a walk stops with probability `alpha`, or else follows a relation chosen by its weight in `[ppr.relations]` to a uniformly chosen linked work. Following the FORA algorithm, forward push first spreads the mass exactly until each node's leftover is below `r_max` times its link count; then about `walks` random walks estimate where the leftover ends up (`walks = 0` ranks by the pushed mass alone). Only works published before the query are reachable: every list of linked works is stored oldest first, so the visible ones are found by binary search. It runs in PyTorch on the GPU when there is one (`device = "auto"`), so `ppr`, `ppr_sweep`, `baseline_eval` and `verify` request a GPU on Slurm.
 
 ### Learned relation weights
 
@@ -61,6 +112,12 @@ make verify SLURM=1                         # evaluate every method, rerank incl
 To queue a job behind a running one, pass its job id: `make verify SLURM=1 SLURM_AFTER=<job id>` starts once that job ends, however it ends.
 
 ## Query sets
+
+<p align="center">
+  <img src="docs/figures/evaluation-split.png" width="700" alt="A query paper on a timeline, with later works hidden, above a sample of papers drawn from each year">
+  <br>
+  <em>Top: a query can only reach works published before it, and its own citations are hidden. Bottom: query papers are sampled from every year.</em>
+</p>
 
 Evaluation papers come from one shuffled order per year, split into `test` (20 per year, the reported numbers), `tune` (20 per year, for choosing settings) and `train` (100 per year, for learned models). The sets never overlap. Add `SPLIT=tune` or `SPLIT=train` to any evaluation target to run on another set. Its outputs go to `<step>-<split>/` and its log to `logs/<step>-<split>.log`; test keeps the plain names.
 
